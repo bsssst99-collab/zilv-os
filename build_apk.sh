@@ -17,8 +17,8 @@ BUILD="$ROOT/.build"
 OUT="${OUT:-$ROOT/自律OS-v1.4.apk}"
 KS="$APP/签名/selfdrive.jks"
 
-VER_CODE="${VER_CODE:-31}"
-VER_NAME="${VER_NAME:-1.5.7}"
+VER_CODE="${VER_CODE:-32}"
+VER_NAME="${VER_NAME:-1.6.0}"
 MIN_SDK=21
 # targetSdk 保持 32，各机型兼容性最稳。
 TGT_SDK=32

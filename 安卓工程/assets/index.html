@@ -191,7 +191,7 @@ body.fit #main>*{margin:0}
 .quote .qcover.qa{display:flex;align-items:center;justify-content:center;color:var(--acc);
   background:var(--accSoft)}
 .quote .qcover.qa::after{content:"📖";font-size:20px}
-.quote .qmark{position:absolute;top:3px;left:6px;font-size:66px;line-height:1;color:var(--acc);opacity:.19;
+.quote .qmark{position:absolute;top:3px;left:6px;font-size:66px;line-height:1;color:var(--acc);opacity:.30;
   font-family:Georgia,"Times New Roman",serif;font-weight:700;filter:blur(1.5px);
   pointer-events:none;user-select:none;z-index:0}
 
@@ -497,7 +497,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.5.7";
+const APP_VERSION = "1.6.0";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -752,8 +752,13 @@ async function refreshQuote(){
   else toast("网络不给力，稍后再试");
 }
 
-/* 点击金句卡片 → 书摘详情层（立即响应，无延迟判定） */
-function onQuoteTap(){ openQuoteDetail(); }
+/* 点击金句卡片：微信读书划线走详情层（可跳转 App）；一言/本地书摘提示输入 key */
+function onQuoteTap(){
+  const q = _curQuote;
+  if(!q){ toast("书摘还在加载，请稍后再点"); refreshQuote(); return; }
+  if(q.type === "weread"){ openQuoteDetail(); return; }
+  toast("在设置中输入微信读书key即可展示划线笔记哦");
+}
 
 /* 初次渲染后调用：配置了 key 且池中有划线则随机展示；无网络时优雅回退预设本地书摘（不显示报错红字） */
 function primeOnlineQuote(){
@@ -1047,13 +1052,9 @@ function openTaskEdit(id, k){
 }
 function bindTasks(){
   document.querySelectorAll("#main .tsk").forEach(el=>{
-    el.addEventListener("click", ev=>{
-      if(ev.target.closest("[data-photo]")) return;
+    el.addEventListener("click", ()=>{
       openTaskEdit(el.getAttribute("data-do"), today());
     });
-  });
-  document.querySelectorAll("#main [data-photo]").forEach(el=>{
-    el.addEventListener("click", ev=>{ ev.stopPropagation(); viewPhoto(el.getAttribute("data-photo")); });
   });
 }
 function viewPhoto(id){
@@ -1241,10 +1242,19 @@ function openMood(dateKey){
 function openDay(k){
   const d = S.days[k] || {};
   const d2 = new Date(k+"T00:00:00");
+  // 3 天内（含今天和 3 天前）允许补录/修改；更早的日期只读
+  const within3 = k >= key(addDays(new Date(), -3));
   const cell = (icon, title, val, ok, late, id, photo)=>{
-    const act = ok ? (late?"迟到 · 点击修改":"已完成 · 点击修改") : "未打卡 · 点击补录";
+    let act, clickable = true;
+    if(!within3){
+      if(ok) act = "有记录 · 仅查看";
+      else act = "无记录";
+      clickable = false;
+    }else{
+      act = ok ? (late?"迟到 · 点击修改":"已完成 · 点击修改") : "未打卡 · 点击补录";
+    }
     const thumb = photo ? `<img class="dthumb" src="${photo}">` : "";
-    return `<div class="dcell ${ok?"ok":""}" data-edit="${id}">
+    return `<div class="dcell ${ok?"ok":""}${clickable?'':' ro'}" ${clickable?`data-edit="${id}"`:""}>
       <div class="dh"><div class="di">${icon}</div><b>${title}</b></div>
       <div class="dv">${val}</div>
       <div class="act">${act}</div>${thumb}
@@ -1256,11 +1266,13 @@ function openDay(k){
   const m = cell(d.mood?moodImg(d.mood.score,26):"🫧","心情", d.mood?(d.mood.text||"只选了表情"):"无记录", !!d.mood, false, "mood");
 
   openSheet(`<h3>${k.slice(5).replace("-"," 月 ")} 日 · ${WEEK[d2.getDay()]}</h3>
-    <p class="d">${allDone(d)?"四项全部完成":(qualified(d)?"差一点，还没满 4 项":"这天没有达标")} · ${doneCount(d)}/4 项 · ${pts(d)} XP</p>
+    <p class="d">${allDone(d)?"四项全部完成":(qualified(d)?"差一点，还没满 4 项":"这天没有达标")} · ${doneCount(d)}/4 项 · ${pts(d)} XP${within3?"":" · 三天前的记录不可修改"}</p>
     <div class="daygrid">${w}${o}${g}${m}</div>`);
-  document.querySelectorAll(".dcell[data-edit]").forEach(el=>{
-    el.onclick = ()=> openTaskEdit(el.getAttribute("data-edit"), k);
-  });
+  if(within3){
+    document.querySelectorAll(".dcell[data-edit]").forEach(el=>{
+      el.onclick = ()=> openTaskEdit(el.getAttribute("data-edit"), k);
+    });
+  }
 }
 
 /* ===== 渲染：记录 ===== */
@@ -1288,7 +1300,11 @@ function renderStats(){
   if(prev) prev.onclick = ()=>{ calYM.m--; if(calYM.m<0){ calYM.m=11; calYM.y--; } renderStats(); };
   if(next) next.onclick = ()=>{ calYM.m++; if(calYM.m>11){ calYM.m=0; calYM.y++; } renderStats(); };
   document.querySelectorAll("#main .calcell[data-day]").forEach(el=>{
-    el.onclick = ()=> openDay(el.getAttribute("data-day"));
+    el.onclick = ()=>{
+      const k = el.getAttribute("data-day");
+      if(k > today()){ toast("这一天还没到呢"); return; }
+      openDay(k);
+    };
   });
 }
 
@@ -1641,21 +1657,12 @@ function exportData(){
   const payload = {app:"selfdrive", version:1, exportedAt:new Date().toISOString(), settings:S.settings, days:S.days};
   const json = JSON.stringify(payload);
   const name = "自律日记备份-" + today() + ".json";
-  let done = false;
-  try{
-    const blob = new Blob([json], {type:"application/json"});
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = name;
-    document.body.appendChild(a); a.click();
-    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-    done = true;
-  }catch(e){}
+  // WebView 环境下 Blob a.download 不一定生效，统一用剪贴板复制 + 提示保存方式
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(json).then(()=>{
-      toast(done ? "已下载备份，同时复制到剪贴板" : "已复制到剪贴板，粘贴保存即可");
-    }).catch(()=>{ if(!done) fallbackCopy(json); else toast("已下载备份文件"); });
-  }else if(!done){ fallbackCopy(json); }
-  else toast("已下载备份文件");
+      toast("备份已复制到剪贴板，粘贴保存为 .json 文件即可（文件名：" + name + "）");
+    }).catch(()=>{ fallbackCopy(json); });
+  }else{ fallbackCopy(json); }
 }
 function fallbackCopy(text){
   const ta = document.createElement("textarea");

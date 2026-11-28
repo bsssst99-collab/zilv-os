@@ -1,5 +1,5 @@
 {
-  "version": "1.5.7",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.7.apk",
-  "notes": "v1.5.7：① 后台切前台闪屏彻底修复——bootBg 提为类成员，onResume 先刷 windowBackground + WebView 底色（与 HTML 画布同色），再调 web.onResume；applySystemBars 同步更新 bootBg 成员 + window 背景，主题切换后全链路同色；② 金句虚化装饰引号向左平移 3px、向上平移 6px（top 9→3, left 9→6）。"
+  "version": "1.6.0",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.6.0.apk",
+  "notes": "v1.6.0：5项UI/功能改进。① 日历三天逻辑：未来日期点击toast「这一天还没到呢」，三天前的记录只读（不可补录/修改），三天内正常；② 导出数据：WebView下Blob.download无效，改为纯剪贴板复制+正确提示；③ 导入数据：MainActivity.onShowFileChooser根据acceptTypes分流，JSON走系统文件选择器，不再强制弹出拍照/相册；④ 打卡缩略图点击：和点击整个任务卡一样呼出打卡半屏（删viewPhoto拦截）；⑤ 一言/本地书摘点击：不再弹半屏豆瓣搜索，改为toast「在设置中输入微信读书key即可展示划线笔记哦」。另：金句虚化引号opacity .19→.30（颜色加深）。"
 }

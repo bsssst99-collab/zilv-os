@@ -75,6 +75,30 @@ public class MainActivity extends Activity {
                 if (pending != null) pending.onReceiveValue(null);
                 pending = cb;
 
+                // 根据前端 accept 区分：JSON 文件走系统文件选择器，图片走拍照+相册
+                boolean wantJson = false;
+                try {
+                    String[] accepts = params.getAcceptTypes();
+                    if (accepts != null) {
+                        for (String a : accepts) {
+                            if (a != null && (a.contains("json") || a.endsWith(".json"))) { wantJson = true; break; }
+                        }
+                    }
+                } catch (Exception ignored) {}
+
+                if (wantJson) {
+                    Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                    pick.setType("application/json");
+                    pick.addCategory(Intent.CATEGORY_OPENABLE);
+                    Intent chooser = Intent.createChooser(pick, "选择备份文件");
+                    try {
+                        startActivityForResult(chooser, REQ_FILE);
+                    } catch (Exception e) {
+                        pending = null; return false;
+                    }
+                    return true;
+                }
+
                 Intent cam = null;
                 if (hasCam()) {
                     File f = new File(getCacheDir(), "shot_" + System.currentTimeMillis() + ".jpg");
