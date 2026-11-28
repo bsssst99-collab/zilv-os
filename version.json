@@ -1,6 +1,5 @@
 {
-  "version": "1.5.5",
-  "versionCode": 29,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.5.apk",
-  "notes": "v1.5.5：App 图标更新——删除书本内的六条绿色横线，保留渐变绿背景与白色书本；金句卡引号装饰透明度再降 50%（更若隐若现）并微调位置。"
+  "version": "1.5.6",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.6.apk",
+  "notes": "v1.5.6：彻底消除冷启动闪屏与后台切前台闪一下。① colors.xml bar_light/bar_dark 改为 #EDF1F8/#060911，与 onCreate 里 windowBackground/bootBg 完全同色，冷启动序列「Theme→bootBg→WebView→HTML」全程同色无跳变；② MainActivity 新增 onResume/onPause，对齐 web.onResume/onPause + resumeTimers/pauseTimers，WebView 后台 Surface 不再被回收，前台直接复用渲染缓存，切回秒开不闪。"
 }
