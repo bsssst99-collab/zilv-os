@@ -1,6 +1,6 @@
 {
-  "version": "1.5.3",
-  "versionCode": 27,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.3.apk",
-  "notes": "v1.5.3：开屏序列优化——WebView 底色层改为纯白与启动白屏一致，全程只剩「白屏→页面主题」一次过渡；今日作息卡与任务组间距拉开至 24px（区分模块）；金句卡引号装饰改为中文弯引号并放大 1.5 倍、柔化模糊、下移。"
+  "version": "1.5.4",
+  "versionCode": 28,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.4.apk",
+  "notes": "v1.5.4：开屏底色跟随主题（主题色持久化到原生，冷启动直接以页面画布色起屏，零色差闪烁）+ 修复页面内首帧主题闪烁；作息卡与任务组 24px 间距修复（此前被全局样式覆盖）；金句引号柔化降为 1.5px 并加深绿色；出门打卡副标题精简为「定位或户外照」。"
 }

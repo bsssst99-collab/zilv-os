@@ -7,6 +7,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>自律日记</title>
+<script>
+/* 首帧防闪烁：CSS 渲染前同步恢复主题，避免深色用户先看到一帧浅色（FOUC） */
+try{
+  var _S = JSON.parse(localStorage.getItem("selfdrive.v1") || "{}");
+  var _t = _S && _S.settings && _S.settings.theme || "auto";
+  if(_t === "auto") _t = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", _t === "dark" ? "dark" : "light");
+}catch(e){}
+</script>
 <style>
 /* =====================================================================
    自律日记 · 方案B「暮色深空 · Dark Focus」（日 / 夜双主题）
@@ -182,8 +191,8 @@ body.fit #main>*{margin:0}
 .quote .qcover.qa{display:flex;align-items:center;justify-content:center;color:var(--acc);
   background:var(--accSoft)}
 .quote .qcover.qa::after{content:"📖";font-size:20px}
-.quote .qmark{position:absolute;top:11px;left:10px;font-size:66px;line-height:1;color:var(--accSoft);
-  font-family:Georgia,"Times New Roman",serif;font-weight:700;filter:blur(2.5px);
+.quote .qmark{position:absolute;top:11px;left:10px;font-size:66px;line-height:1;color:var(--acc);opacity:.38;
+  font-family:Georgia,"Times New Roman",serif;font-weight:700;filter:blur(1.5px);
   pointer-events:none;user-select:none;z-index:0}
 
 /* ===== 今日任务：2×2 网格（图标左上 · 名称沉底 · 右上勾选圈 · 完成光晕 · 缩略图右下角） ===== */
@@ -305,8 +314,10 @@ body.fit #main>*{margin:0}
 .dcell .dthumb{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:8px;object-fit:cover;border:1px solid var(--alphaLine)}
 
 /* ===== 今日作息卡：渐变侧条 + 大号时间 + 进度条圆点 ===== */
-/* 作息卡与任务模块不同组，额外拉开一档（12px gap + 12px = 24px 视觉间距） */
-.routined{flex:0 0 auto;margin-top:12px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);
+/* 作息卡与任务模块不同组，额外拉开一档（12px gap + 12px = 24px 视觉间距）；
+   注意要用 body.fit #main>.routined 才能覆盖 body.fit #main>* 的 margin:0 */
+body.fit #main>.routined{margin-top:12px}
+.routined{flex:0 0 auto;border-radius:var(--r);background:var(--card);border:1px solid var(--line);
   box-shadow:var(--shadow);padding:12px 16px 14px;position:relative;overflow:hidden;
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .routined::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--grad)}
@@ -486,7 +497,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.5.3";
+const APP_VERSION = "1.5.4";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -1022,7 +1033,7 @@ function tskCard(id, rec, sub){
 }
 /* 未打卡时任务卡下方的提示文案（已打卡时由 tskCard 直接展示打卡结果） */
 function buildWakeSub(){ return `拍洗漱完的照片 · ${S.settings.wake} 起床`; }
-function buildOutSub(){ return `定位或户外照 · 建议 ${S.settings.outBy} 前`; }
+function buildOutSub(){ return "定位或户外照"; }
 function buildGymSub(){ return "记录训练类型与时长"; }
 function buildMoodSub(){ return "一句话记录今天的状态"; }
 

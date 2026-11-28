@@ -32,8 +32,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setupEdgeToEdge();
-        // 窗口背景用纯白，与 WebView 底色层保持一致：开屏序列只剩「白屏 → 页面主题」，不再有中间色差闪烁
-        getWindow().setBackgroundDrawable(new ColorDrawable(0xFFFFFFFF));
+        // 开屏底色跟随上次主题（NativeUI.setDark 持久化）：直接用页面画布色，
+        // 序列为「画布色 → 页面（同色）」，彻底消除白屏/浅蓝/主题色之间的跳变闪烁。
+        // 首次安装（无记录）默认浅色画布。
+        boolean darkBg = getSharedPreferences("reminders", MODE_PRIVATE).getBoolean("darkBg", false);
+        int bootBg = darkBg ? 0xFF060911 : 0xFFEDF1F8;
+        getWindow().setBackgroundDrawable(new ColorDrawable(bootBg));
 
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -50,8 +54,8 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
-        // WebView 底色层无法删除（引擎机制），设为纯白与窗口背景一致，避免开屏多一段色差闪烁
-        web.setBackgroundColor(0xFFFFFFFF);
+        // WebView 底色层无法删除（引擎机制），设为本次主题的画布色，与窗口背景一致
+        web.setBackgroundColor(bootBg);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.addJavascriptInterface(new NativeUI(this), "NativeUI");
 

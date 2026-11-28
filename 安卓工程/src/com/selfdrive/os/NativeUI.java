@@ -33,6 +33,8 @@ public class NativeUI {
 
     @JavascriptInterface
     public void setDark(final boolean dark) {
+        // 记录主题到本地：下次冷启动 MainActivity 直接用页面画布色做窗口/WebView 底色，开屏零闪烁
+        prefs().edit().putBoolean("darkBg", dark).commit();
         host.runOnUiThread(new Runnable() {
             public void run() { host.applySystemBars(dark); }
         });
