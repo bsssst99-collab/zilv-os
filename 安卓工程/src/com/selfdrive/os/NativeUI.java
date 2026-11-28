@@ -65,12 +65,22 @@ public class NativeUI {
      */
     @JavascriptInterface
     public void openUrlSmart(final String url) {
+        openUrlSmart(url, null);
+    }
+
+    /**
+     * 带回退的智能打开：url 通常为官方 weread:// 深度链接（可直接拉起微信读书 App
+     * 到书籍/章节/划线位置，不依赖 App Links 验证）；App 未安装或启动失败时，
+     * 用 fallbackUrl（网页版链接）走浏览器兜底。
+     */
+    @JavascriptInterface
+    public void openUrlSmart(final String url, final String fallbackUrl) {
         host.runOnUiThread(new Runnable() {
             public void run() {
                 if (url == null) return;
                 String pkg = null;
-                if (url.contains("weread.qq.com")) pkg = "com.tencent.weread";     // 微信读书
-                else if (url.contains("douban.com")) pkg = "com.douban.frodo";     // 豆瓣
+                if (url.startsWith("weread://") || url.contains("weread.qq.com")) pkg = "com.tencent.weread"; // 微信读书
+                else if (url.contains("douban.com")) pkg = "com.douban.frodo";                                 // 豆瓣
                 if (pkg != null) {
                     try {
                         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
@@ -79,11 +89,12 @@ public class NativeUI {
                         host.startActivity(i);
                         return;                                                    // 成功拉起对应 App
                     } catch (Exception ignored) {
-                        // 未安装该 App 或其不处理此链接 → 回退浏览器
+                        // 未安装该 App 或其不处理此链接 → 用回退链接走浏览器
                     }
                 }
+                String fb = (fallbackUrl != null && fallbackUrl.length() > 0) ? fallbackUrl : url;
                 try {
-                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(fb));
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     host.startActivity(i);
                 } catch (Exception ignored) {}

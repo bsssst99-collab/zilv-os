@@ -1,6 +1,6 @@
 {
-  "version": "1.5.0",
-  "versionCode": 24,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.0.apk",
-  "notes": "v1.5.0：全新「暮色深空 · Dark Focus」主题——深夜蓝玻璃画布 + 背景柔光斑 + 荧光青柠渐变点缀，日间为浅色磨砂玻璃；问候语渐变高亮；金句卡加高、与问候语拉开间距；任务卡完成态右上勾选圈 + 完成光晕，打卡照片/表情以缩略图固定在卡片右下角；今日作息卡改大号时间 + 就寝进度条；微信读书划线可直达书内对应章节（官方阅读器深度链接）。"
+  "version": "1.5.1",
+  "versionCode": 25,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.1.apk",
+  "notes": "v1.5.1：微信读书改用官方 weread:// 深度链接，点击划线直达书内对应位置（bestbookmark 精确定位到划线，无位置信息时到章节/书籍）；今日/记录页顶部卡片与问候语间距拉开（对齐设置页）；2×2 任务卡改为等宽高等宽正方形；心情表情打卡后直接放置在卡片右下角（不加小框）；作息卡进度条智能化——白天显示距就寝进度，夜间显示距起床进度。"
 }
