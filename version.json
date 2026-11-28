@@ -1,6 +1,6 @@
 {
-  "version": "1.5.4",
-  "versionCode": 28,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.4.apk",
-  "notes": "v1.5.4：开屏底色跟随主题（主题色持久化到原生，冷启动直接以页面画布色起屏，零色差闪烁）+ 修复页面内首帧主题闪烁；作息卡与任务组 24px 间距修复（此前被全局样式覆盖）；金句引号柔化降为 1.5px 并加深绿色；出门打卡副标题精简为「定位或户外照」。"
+  "version": "1.5.5",
+  "versionCode": 29,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.5.apk",
+  "notes": "v1.5.5：App 图标更新——删除书本内的六条绿色横线，保留渐变绿背景与白色书本；金句卡引号装饰透明度再降 50%（更若隐若现）并微调位置。"
 }
