@@ -1,6 +1,6 @@
 {
-  "version": "1.5.2",
-  "versionCode": 26,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.2.apk",
-  "notes": "v1.5.2：修复启动时白屏+浅蓝色残留闪烁（旧版蓝天主题遗留的 WebView 底色，已改为当前画布色）；半屏弹窗遮罩改为渐入渐出并去掉 backdrop 滤镜，消除弹出时的灰闪；今日页任务卡与作息卡间距收紧。另：更新检查源切换为 GitHub raw（不再受 CDN 缓存延迟影响）。"
+  "version": "1.5.3",
+  "versionCode": 27,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.3.apk",
+  "notes": "v1.5.3：开屏序列优化——WebView 底色层改为纯白与启动白屏一致，全程只剩「白屏→页面主题」一次过渡；今日作息卡与任务组间距拉开至 24px（区分模块）；金句卡引号装饰改为中文弯引号并放大 1.5 倍、柔化模糊、下移。"
 }

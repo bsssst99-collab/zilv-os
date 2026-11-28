@@ -182,8 +182,9 @@ body.fit #main>*{margin:0}
 .quote .qcover.qa{display:flex;align-items:center;justify-content:center;color:var(--acc);
   background:var(--accSoft)}
 .quote .qcover.qa::after{content:"📖";font-size:20px}
-.quote .qmark{position:absolute;top:-4px;left:10px;font-size:44px;line-height:1;color:var(--accSoft);
-  font-family:Georgia,"Times New Roman",serif;font-weight:700;pointer-events:none;user-select:none;z-index:0}
+.quote .qmark{position:absolute;top:11px;left:10px;font-size:66px;line-height:1;color:var(--accSoft);
+  font-family:Georgia,"Times New Roman",serif;font-weight:700;filter:blur(2.5px);
+  pointer-events:none;user-select:none;z-index:0}
 
 /* ===== 今日任务：2×2 网格（图标左上 · 名称沉底 · 右上勾选圈 · 完成光晕 · 缩略图右下角） ===== */
 .taskgrid{flex:0 0 auto;display:grid;
@@ -304,7 +305,8 @@ body.fit #main>*{margin:0}
 .dcell .dthumb{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:8px;object-fit:cover;border:1px solid var(--alphaLine)}
 
 /* ===== 今日作息卡：渐变侧条 + 大号时间 + 进度条圆点 ===== */
-.routined{flex:0 0 auto;border-radius:var(--r);background:var(--card);border:1px solid var(--line);
+/* 作息卡与任务模块不同组，额外拉开一档（12px gap + 12px = 24px 视觉间距） */
+.routined{flex:0 0 auto;margin-top:12px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);
   box-shadow:var(--shadow);padding:12px 16px 14px;position:relative;overflow:hidden;
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .routined::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--grad)}
@@ -484,7 +486,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.5.2";
+const APP_VERSION = "1.5.3";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -643,7 +645,7 @@ function quoteCardInner(){
   const cover = q.cv
     ? `<div class="qcover"><img src="${esc(q.cv)}" alt="" onerror="this.parentElement.classList.add('qa');this.remove()"></div>`
     : `<div class="qcover qa"></div>`;
-  return `<div class="qmark">"</div>
+  return `<div class="qmark">“</div>
     <div class="qmain"><div class="qtxt">${esc(truncate35(q.t))}</div><div class="qsrc">${esc(quoteSrc(q))}</div></div>
     ${cover}`;
 }
