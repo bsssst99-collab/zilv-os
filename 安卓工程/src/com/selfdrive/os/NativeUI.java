@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.widget.Toast;
@@ -14,7 +15,10 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.text.SimpleDateFormat;
 import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
 
 /** 网页与原生之间的桥：状态栏主题 + 外链打开 + 打卡/就寝提醒 + 更新包安装。 */
 public class NativeUI {
@@ -237,6 +241,59 @@ public class NativeUI {
                             Toast.LENGTH_LONG).show();
                 }
             });
+        }
+    }
+
+    /* ===== 导出备份：前端传 JSON，原生直接写文件到应用外部存储 ===== */
+
+    /**
+     * 把 JSON 写入外部存储（Android 10+ scoped storage，无需额外权限）。
+     * 文件名格式：自律日记备份-yyyy-MM-dd.json
+     * 返回写入的完整路径（前端不关心，主要给 Toast 提示）。
+     */
+    @JavascriptInterface
+    public String saveJsonFile(final String json) {
+        try {
+            Context c = ctx();
+            // 优先用 Downloads 目录（用户在文件管理器里找得到）；
+            // Android 10+ scoped storage 下，getExternalFilesDir(null) 也不需要权限
+            File dir;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // Android 10+：用应用专属外部存储，路径 = /storage/emulated/0/Android/data/<pkg>/files/
+                dir = c.getExternalFilesDir(null);
+            } else {
+                // Android 9 及以下：优先公共 Downloads 目录（需要 WRITE_EXTERNAL_STORAGE，但 manifest 没声明时 fallback）
+                File pub = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                dir = (pub != null && pub.exists()) ? pub : c.getExternalFilesDir(null);
+            }
+            if (dir == null) dir = c.getFilesDir();
+            if (!dir.exists()) dir.mkdirs();
+
+            String fname = "自律日记备份-" + new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(new Date()) + ".json";
+            File f = new File(dir, fname);
+            // 防重名：已存在时自动加 (1)(2)
+            int n = 1;
+            while (f.exists()) {
+                f = new File(dir, "自律日记备份-" + new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(new Date()) + "(" + n + ").json");
+                n++;
+            }
+            FileOutputStream fos = new FileOutputStream(f);
+            fos.write(json.getBytes("UTF-8"));
+            fos.close();
+            final String path = f.getAbsolutePath();
+            host.runOnUiThread(new Runnable() {
+                public void run() {
+                    Toast.makeText(host, "备份已保存：" + path, Toast.LENGTH_LONG).show();
+                }
+            });
+            return path;
+        } catch (final Exception e) {
+            host.runOnUiThread(new Runnable() {
+                public void run() {
+                    Toast.makeText(host, "保存失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+            return "";
         }
     }
 }

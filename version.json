@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.6.0.apk",
-  "notes": "v1.6.0：5项UI/功能改进。① 日历三天逻辑：未来日期点击toast「这一天还没到呢」，三天前的记录只读（不可补录/修改），三天内正常；② 导出数据：WebView下Blob.download无效，改为纯剪贴板复制+正确提示；③ 导入数据：MainActivity.onShowFileChooser根据acceptTypes分流，JSON走系统文件选择器，不再强制弹出拍照/相册；④ 打卡缩略图点击：和点击整个任务卡一样呼出打卡半屏（删viewPhoto拦截）；⑤ 一言/本地书摘点击：不再弹半屏豆瓣搜索，改为toast「在设置中输入微信读书key即可展示划线笔记哦」。另：金句虚化引号opacity .19→.30（颜色加深）。"
+  "version": "1.6.1",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.6.1.apk",
+  "notes": "v1.6.1：① 导出备份彻底修复——新增 NativeUI.saveJsonFile 原生桥，直接写文件到手机外部存储（文件名 自律日记备份-yyyy-MM-dd.json，Toast 提示保存路径），无需剪贴板无需额外权限；② 所有 toast 弱提示时长 2.2s→1s；③ 心情日历三天前半屏弹窗重写：无记录的卡片删掉绿色act字样且不可点击，有记录的卡片点击弹出只读详情弹窗（展示打卡时间/距离/时长/心情+照片，无修改选项）。"
 }

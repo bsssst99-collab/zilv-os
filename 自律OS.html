@@ -369,6 +369,9 @@ body.fit #main>.routined{margin-top:12px}
   flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--dim);
   font-size:12.5px;background:var(--ph);overflow:hidden;position:relative}
 .ph img{width:100%;height:100%;object-fit:cover}
+.rvbox{display:flex;flex-direction:column;gap:10px;margin:12px 0 16px}
+.rvrow{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;line-height:1.5}
+.rvrow b{color:var(--dim);font-weight:500;margin-right:12px;flex-shrink:0}
 .opt{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .opt button{background:var(--card2);border:1px solid var(--edge);color:var(--tx);border-radius:100px;
   padding:8px 13px;font-size:13px;font-family:inherit;cursor:pointer;transition:transform .15s var(--ease)}
@@ -497,7 +500,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.6.1";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -882,7 +885,7 @@ function toggleTheme(){
 function toast(msg){
   const t=document.getElementById("toast");
   t.textContent=msg; t.classList.add("show");
-  clearTimeout(toast._h); toast._h=setTimeout(()=>t.classList.remove("show"),2200);
+  clearTimeout(toast._h); toast._h=setTimeout(()=>t.classList.remove("show"),1000);
 }
 function esc(s){ return (s||"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
 
@@ -1244,20 +1247,23 @@ function openDay(k){
   const d2 = new Date(k+"T00:00:00");
   // 3 天内（含今天和 3 天前）允许补录/修改；更早的日期只读
   const within3 = k >= key(addDays(new Date(), -3));
+  // cell 函数：在记录弹窗里渲染每个任务卡
+  // 3 天内：ok→"已完成·点击修改" / late→"迟到·点击修改" / 未完成→"未打卡·点击补录"
+  // 3 天外 + ok→"仅查看"（可点击，只读详情）/ 3 天外 + 无记录→无绿色 act，不可点击
   const cell = (icon, title, val, ok, late, id, photo)=>{
-    let act, clickable = true;
-    if(!within3){
-      if(ok) act = "有记录 · 仅查看";
-      else act = "无记录";
-      clickable = false;
-    }else{
+    let act = "", clickable = false;
+    if(within3){
       act = ok ? (late?"迟到 · 点击修改":"已完成 · 点击修改") : "未打卡 · 点击补录";
+      clickable = true;
+    }else{
+      if(ok){ act = "仅查看"; clickable = true; }
+      else { act = ""; clickable = false; }
     }
     const thumb = photo ? `<img class="dthumb" src="${photo}">` : "";
     return `<div class="dcell ${ok?"ok":""}${clickable?'':' ro'}" ${clickable?`data-edit="${id}"`:""}>
       <div class="dh"><div class="di">${icon}</div><b>${title}</b></div>
       <div class="dv">${val}</div>
-      <div class="act">${act}</div>${thumb}
+      ${act?`<div class="act">${act}</div>`:""}${thumb}
     </div>`;
   };
   const w = cell("☀️","早起打卡", d.wake?(fmtT(d.wake.t)+" 拍照"+(d.wake.late?"（迟到）":"")):"无记录", !!d.wake, d.wake&&d.wake.late, "wake", d.wake&&d.wake.photo);
@@ -1268,12 +1274,46 @@ function openDay(k){
   openSheet(`<h3>${k.slice(5).replace("-"," 月 ")} 日 · ${WEEK[d2.getDay()]}</h3>
     <p class="d">${allDone(d)?"四项全部完成":(qualified(d)?"差一点，还没满 4 项":"这天没有达标")} · ${doneCount(d)}/4 项 · ${pts(d)} XP${within3?"":" · 三天前的记录不可修改"}</p>
     <div class="daygrid">${w}${o}${g}${m}</div>`);
-  if(within3){
-    document.querySelectorAll(".dcell[data-edit]").forEach(el=>{
-      el.onclick = ()=> openTaskEdit(el.getAttribute("data-edit"), k);
-    });
-  }
+  // 绑定点击：3 天内走 openTaskEdit（可改）；3 天外但有记录走 openReadOnlyView（只读）
+  document.querySelectorAll(".dcell[data-edit]").forEach(el=>{
+    el.onclick = ()=>{
+      const id = el.getAttribute("data-edit");
+      if(within3) openTaskEdit(id, k);
+      else openReadOnlyView(id, k);
+    };
+  });
 }
+
+/* ===== 三天前记录的只读查看弹窗 ===== */
+function openReadOnlyView(id, k){
+  const d = S.days[k] || {};
+  const rec = d[id]; if(!rec){ closeSheet(); return; }
+  const ICON = { wake:"☀️", out:"🚪", gym:"🏃", mood:"🫧" };
+  const NAME = { wake:"早起打卡", out:"出门打卡", gym:"运动打卡", mood:"心情日记" };
+  let body = "", title = NAME[id] || id, icon = ICON[id] || "📋";
+  if(id === "wake"){
+    body = `<div class="rvrow"><b>打卡时间</b><span>${fmtT(rec.t)}${rec.late?" · 迟到":""}</span></div>`;
+    if(rec.photo) body += `<div class="ph" style="margin-top:12px"><img src="${rec.photo}"></div>`;
+  }else if(id === "out"){
+    body = `<div class="rvrow"><b>打卡方式</b><span>${rec.method==="gps"?"定位":"实拍"}</span></div>`;
+    if(rec.method==="gps") body += `<div class="rvrow"><b>距离</b><span>${Math.round(rec.dist)} 米</span></div>`;
+    else body += `<div class="rvrow"><b>时间</b><span>${fmtT(rec.t)}</span></div>`;
+    if(rec.photo) body += `<div class="ph" style="margin-top:12px"><img src="${rec.photo}"></div>`;
+  }else if(id === "gym"){
+    body = `<div class="rvrow"><b>训练类型</b><span>${rec.type}</span></div>
+           <div class="rvrow"><b>时长</b><span>${rec.dur} 分钟</span></div>`;
+    if(rec.photo) body += `<div class="ph" style="margin-top:12px"><img src="${rec.photo}"></div>`;
+  }else if(id === "mood"){
+    body = `<div class="rvrow"><b>心情</b><span>${moodEmoji(rec.score)} · ${moodScoreName(rec.score)}</span></div>`;
+    if(rec.text) body += `<div class="rvrow" style="align-items:flex-start"><b>记录</b><span>${esc(rec.text)}</span></div>`;
+  }
+  // 追加一些只读样式（让信息对齐好看）
+  openSheet(`<h3>${icon} ${title} · 仅查看</h3>
+    <div class="rvbox">${body}</div>
+    <button class="btn line wide" onclick="closeSheet()">关闭</button>`);
+}
+function moodEmoji(s){ return ["","😀","😊","😐","😟","😢"][s] || "🫧"; }
+function moodScoreName(s){ return ["","很开心","开心","平静","担心","难过"][s] || ""; }
 
 /* ===== 渲染：记录 ===== */
 let calYM = { y: new Date().getFullYear(), m: new Date().getMonth() };
@@ -1656,11 +1696,14 @@ const jsonInput = document.getElementById("jsonInput");
 function exportData(){
   const payload = {app:"selfdrive", version:1, exportedAt:new Date().toISOString(), settings:S.settings, days:S.days};
   const json = JSON.stringify(payload);
-  const name = "自律日记备份-" + today() + ".json";
-  // WebView 环境下 Blob a.download 不一定生效，统一用剪贴板复制 + 提示保存方式
+  // 优先走原生桥：直接写文件到手机存储（无需剪贴板，无需额外权限）
+  if(window.NativeUI && typeof NativeUI.saveJsonFile === "function"){
+    try{ NativeUI.saveJsonFile(json); return; }catch(e){ /* 桥不可用，fallback */ }
+  }
+  // 网页版 fallback：剪贴板复制
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(json).then(()=>{
-      toast("备份已复制到剪贴板，粘贴保存为 .json 文件即可（文件名：" + name + "）");
+      toast("备份已复制到剪贴板，粘贴保存为 .json 文件即可");
     }).catch(()=>{ fallbackCopy(json); });
   }else{ fallbackCopy(json); }
 }
