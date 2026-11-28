@@ -1,5 +1,5 @@
 {
-  "version": "1.5.6",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.6.apk",
-  "notes": "v1.5.6：彻底消除冷启动闪屏与后台切前台闪一下。① colors.xml bar_light/bar_dark 改为 #EDF1F8/#060911，与 onCreate 里 windowBackground/bootBg 完全同色，冷启动序列「Theme→bootBg→WebView→HTML」全程同色无跳变；② MainActivity 新增 onResume/onPause，对齐 web.onResume/onPause + resumeTimers/pauseTimers，WebView 后台 Surface 不再被回收，前台直接复用渲染缓存，切回秒开不闪。"
+  "version": "1.5.7",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.7.apk",
+  "notes": "v1.5.7：① 后台切前台闪屏彻底修复——bootBg 提为类成员，onResume 先刷 windowBackground + WebView 底色（与 HTML 画布同色），再调 web.onResume；applySystemBars 同步更新 bootBg 成员 + window 背景，主题切换后全链路同色；② 金句虚化装饰引号向左平移 3px、向上平移 6px（top 9→3, left 9→6）。"
 }

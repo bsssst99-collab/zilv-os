@@ -27,6 +27,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> pending;
     private Uri cameraUri;
+    /** 当前主题的画布底色（浅色 #EDF1F8 / 深色 #060911），onResume 时重新刷 window + WebView 背景消除闪屏 */
+    private int bootBg;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -36,7 +38,7 @@ public class MainActivity extends Activity {
         // 序列为「画布色 → 页面（同色）」，彻底消除白屏/浅蓝/主题色之间的跳变闪烁。
         // 首次安装（无记录）默认浅色画布。
         boolean darkBg = getSharedPreferences("reminders", MODE_PRIVATE).getBoolean("darkBg", false);
-        int bootBg = darkBg ? 0xFF060911 : 0xFFEDF1F8;
+        bootBg = darkBg ? 0xFF060911 : 0xFFEDF1F8;
         getWindow().setBackgroundDrawable(new ColorDrawable(bootBg));
 
         web = new WebView(this);
@@ -182,7 +184,7 @@ public class MainActivity extends Activity {
         web.evaluateJavascript(js, null);
     }
 
-    /** 深浅色切换时只调整系统栏图标明暗（系统栏本身保持透明） */
+    /** 深浅色切换时：① 系统栏图标明暗 ② window 背景 ③ WebView 底色 全链路同色 */
     void applySystemBars(boolean dark) {
         if (Build.VERSION.SDK_INT >= 30) {
             android.view.WindowInsetsController c = getWindow().getInsetsController();
@@ -202,7 +204,10 @@ public class MainActivity extends Activity {
             }
             dv.setSystemUiVisibility(flags);
         }
-        if (web != null) web.setBackgroundColor(dark ? 0xFF060911 : 0xFFEDF1F8);
+        // 同时更新 bootBg 成员 + 刷 window 背景 + WebView 底色，确保主题切换后全链路同色
+        bootBg = dark ? 0xFF060911 : 0xFFEDF1F8;
+        getWindow().setBackgroundDrawable(new ColorDrawable(bootBg));
+        if (web != null) web.setBackgroundColor(bootBg);
     }
 
     private boolean hasCam() {
@@ -245,10 +250,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // 关键：系统恢复 Activity 时会短暂显示 windowBackground（styles.xml），
+        // 先把它刷成 bootBg，跟 WebView 底色/HTML 画布完全同色 → 这一瞬间不再有色差。
+        getWindow().setBackgroundDrawable(new ColorDrawable(bootBg));
         if (web != null) {
+            web.setBackgroundColor(bootBg);
             web.onResume();
             web.resumeTimers();
             web.requestFocus();
+            // 强制立即重绘，不等下一次 VSync
+            web.postInvalidate();
+            web.requestLayout();
         }
     }
 
