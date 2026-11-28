@@ -1,6 +1,6 @@
 {
-  "version": "1.5.1",
-  "versionCode": 25,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.1.apk",
-  "notes": "v1.5.1：微信读书改用官方 weread:// 深度链接，点击划线直达书内对应位置（bestbookmark 精确定位到划线，无位置信息时到章节/书籍）；今日/记录页顶部卡片与问候语间距拉开（对齐设置页）；2×2 任务卡改为等宽高等宽正方形；心情表情打卡后直接放置在卡片右下角（不加小框）；作息卡进度条智能化——白天显示距就寝进度，夜间显示距起床进度。"
+  "version": "1.5.2",
+  "versionCode": 26,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.5.2.apk",
+  "notes": "v1.5.2：修复启动时白屏+浅蓝色残留闪烁（旧版蓝天主题遗留的 WebView 底色，已改为当前画布色）；半屏弹窗遮罩改为渐入渐出并去掉 backdrop 滤镜，消除弹出时的灰闪；今日页任务卡与作息卡间距收紧。另：更新检查源切换为 GitHub raw（不再受 CDN 缓存延迟影响）。"
 }

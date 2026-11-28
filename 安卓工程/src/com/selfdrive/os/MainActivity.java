@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.provider.MediaStore;
 import android.view.View;
 import android.view.WindowInsets;
+import android.graphics.drawable.ColorDrawable;
 import android.webkit.GeolocationPermissions;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -31,6 +32,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setupEdgeToEdge();
+        // 窗口背景直接用浅色画布色（与页面 --pageBg 一致），消除启动白屏观感
+        getWindow().setBackgroundDrawable(new ColorDrawable(0xFFEDF1F8));
 
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -47,7 +50,8 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
-        web.setBackgroundColor(0xFFC9E1F4);
+        // WebView 底色与页面画布 --pageBg 一致（修复旧版"蓝天"主题残留的启动浅蓝闪烁）
+        web.setBackgroundColor(0xFFEDF1F8);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.addJavascriptInterface(new NativeUI(this), "NativeUI");
 
@@ -194,7 +198,7 @@ public class MainActivity extends Activity {
             }
             dv.setSystemUiVisibility(flags);
         }
-        if (web != null) web.setBackgroundColor(dark ? 0xFF0B0C0E : 0xFFC9E1F4);
+        if (web != null) web.setBackgroundColor(dark ? 0xFF060911 : 0xFFEDF1F8);
     }
 
     private boolean hasCam() {

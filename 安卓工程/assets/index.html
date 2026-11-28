@@ -186,7 +186,7 @@ body.fit #main>*{margin:0}
   font-family:Georgia,"Times New Roman",serif;font-weight:700;pointer-events:none;user-select:none;z-index:0}
 
 /* ===== 今日任务：2×2 网格（图标左上 · 名称沉底 · 右上勾选圈 · 完成光晕 · 缩略图右下角） ===== */
-.taskgrid{flex:1 1 auto;min-height:0;display:grid;
+.taskgrid{flex:0 0 auto;display:grid;
   grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,auto);
   gap:12px;align-content:start}
 .tsk{border-radius:var(--rlg);background:var(--card);border:1px solid var(--line);
@@ -325,8 +325,11 @@ body.fit #main>*{margin:0}
 
 /* ===== 弹层（毛玻璃面板，220–300ms 展开） ===== */
 .modal{position:fixed;inset:0;z-index:40;display:none;align-items:flex-end;
-  background:var(--mask);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.modal.show{display:flex}
+  background:var(--mask)}
+.modal.show{display:flex;animation:maskin .22s var(--ease)}
+.modal.closing{animation:maskout .18s var(--ease) forwards}
+@keyframes maskin{from{opacity:0}to{opacity:1}}
+@keyframes maskout{from{opacity:1}to{opacity:0}}
 .sheet{width:100%;max-height:92vh;overflow:hidden;overscroll-behavior:none;background:var(--sheet);
   backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
   border-radius:20px 20px 0 0;border-top:1px solid var(--line);
@@ -481,10 +484,10 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.5.1";
+const APP_VERSION = "1.5.2";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
-const UPDATE_JSON_URL = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
-const UPDATE_JSON_URL_FB = "https://gh-proxy.com/https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
+const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
+const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
 const TASKS = [
   {id:"wake", nm:"早起打卡", ico:"☀️"},
   {id:"out",  nm:"出门打卡",     ico:"🚪"},
@@ -903,13 +906,22 @@ function openSheet(html){
   _prevBodyOB = document.body.style.overscrollBehavior;
   document.body.style.overflow = "hidden";
   document.body.style.overscrollBehavior = "none";
+  /* 若上一次关闭动画还没结束，直接终止它并立即展示，避免快速连点错乱 */
+  if(_sheetCloseTimer){ clearTimeout(_sheetCloseTimer); _sheetCloseTimer = null; }
+  modal.classList.remove("closing");
   modal.classList.add("show");
 }
+let _sheetCloseTimer = null;
 function closeSheet(){
-  modal.classList.remove("show");
-  sheet.innerHTML="";
+  if(!modal.classList.contains("show") || modal.classList.contains("closing")) return;
+  modal.classList.add("closing");
   document.body.style.overflow = _prevBodyOverflow;
   document.body.style.overscrollBehavior = _prevBodyOB;
+  _sheetCloseTimer = setTimeout(()=>{
+    _sheetCloseTimer = null;
+    modal.classList.remove("show","closing");
+    sheet.innerHTML = "";
+  }, 180);
 }
 modal.addEventListener("click", e=>{ if(e.target === modal) closeSheet(); });
 /* 子页面打开时禁止上下滑动/弹性效果，仅点空白收起；表单控件内的触摸不受影响 */
