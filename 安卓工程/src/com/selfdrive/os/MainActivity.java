@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.GeolocationPermissions;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -29,7 +30,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        applySystemBars(false);
+        setupEdgeToEdge();
 
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -94,6 +95,11 @@ public class MainActivity extends Activity {
         });
 
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                pushInsets(lastTop, lastBottom, true);   // 页面就绪后把系统栏高度注入 CSS 变量
+            }
+
             private boolean openExternal(String url) {
                 if (url == null) return false;
                 // 下载安装包交给系统浏览器/下载管理器（前端下载链路，不走原生安装）
@@ -122,34 +128,73 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+        applySystemBars(false);
 
         if (!hasCam() || !hasLoc()) requestPerms();
     }
 
-    void applySystemBars(boolean dark) {
-        // 状态栏（刘海区）与页面顶部天空蓝同色；导航栏（小白条）与底部草绿 tab 栏同色
-        int bg = dark ? 0xFF0B0C0E : 0xFFC9E1F4;
-        int nav = dark ? 0xFF14161A : 0xFFB4D45A;
-        getWindow().setStatusBarColor(bg);
-        getWindow().setNavigationBarColor(nav);
-        View dv = getWindow().getDecorView();
-        if (Build.VERSION.SDK_INT >= 23) {
-            int flags = dv.getSystemUiVisibility();
-            if (dark) {
-                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            } else {
-                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+    /* ===== 沉浸式：状态栏 / 导航栏透明，页面铺到刘海与小白条下方（主流 App 做法） ===== */
+    private int lastTop = -1, lastBottom = -1;
+
+    private void setupEdgeToEdge() {
+        getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 28) {
+            // 允许内容绘制进刘海区域（否则竖屏时顶部仍会留出一条色带）
+            getWindow().getAttributes().layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+        getWindow().getDecorView().setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                pushInsets(insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetBottom(), false);
+                return insets;
             }
+        });
+    }
+
+    /** 把状态栏 / 导航栏高度（换算为 CSS px）写入网页根节点的 --sat / --sab，供 CSS 留白。 */
+    private void pushInsets(int topPx, int bottomPx, boolean force) {
+        if (topPx < 0) return;
+        if (!force && topPx == lastTop && bottomPx == lastBottom) return;
+        lastTop = topPx;
+        lastBottom = bottomPx;
+        if (web == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        String js = "document.documentElement.style.setProperty('--sat','" + (topPx / d)
+                + "px');document.documentElement.style.setProperty('--sab','" + (bottomPx / d) + "px');";
+        web.evaluateJavascript(js, null);
+    }
+
+    /** 深浅色切换时只调整系统栏图标明暗（系统栏本身保持透明） */
+    void applySystemBars(boolean dark) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                c.setSystemBarsAppearance(dark ? 0 : light, light);
+            }
+        } else if (Build.VERSION.SDK_INT >= 23) {
+            View dv = getWindow().getDecorView();
+            int flags = dv.getSystemUiVisibility();
+            if (dark) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             if (Build.VERSION.SDK_INT >= 26) {
-                if (dark) {
-                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-                } else {
-                    flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-                }
+                if (dark) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                else flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             }
             dv.setSystemUiVisibility(flags);
         }
-        if (web != null) web.setBackgroundColor(bg);
+        if (web != null) web.setBackgroundColor(dark ? 0xFF0B0C0E : 0xFFC9E1F4);
     }
 
     private boolean hasCam() {

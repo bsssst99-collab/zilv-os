@@ -57,27 +57,24 @@ public class NativeUI {
         });
     }
 
-    /** 智能打开外链：微信读书链接优先定向到微信读书 App（包名 com.weread.app.fenko），豆瓣链接优先豆瓣 App，打不开再回退系统浏览器。 */
+    /** 智能打开外链：微信读书 / 豆瓣链接在已安装对应 App 时定向打开 App，否则回退系统浏览器。 */
     @JavascriptInterface
     public void openUrlSmart(final String url) {
         host.runOnUiThread(new Runnable() {
             public void run() {
-                if (url != null && url.contains("weread.qq.com")) {
+                if (url == null) return;
+                String pkg = null;
+                if (url.contains("weread.qq.com")) pkg = "com.tencent.weread";     // 微信读书
+                else if (url.contains("douban.com")) pkg = "com.douban.frodo";     // 豆瓣
+                if (pkg != null) {
                     try {
                         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                        i.setPackage("com.weread.app.fenko");
+                        i.setPackage(pkg);
                         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        host.startActivity(i);
-                        return;
-                    } catch (Exception ignored) {}
-                }
-                if (url != null && url.contains("douban.com")) {
-                    try {
-                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                        i.setPackage("com.douban.frodo");
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        host.startActivity(i);
-                        return;
+                        if (i.resolveActivity(host.getPackageManager()) != null) {
+                            host.startActivity(i);
+                            return;
+                        }
                     } catch (Exception ignored) {}
                 }
                 try {
