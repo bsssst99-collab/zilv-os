@@ -57,7 +57,12 @@ public class NativeUI {
         });
     }
 
-    /** 智能打开外链：微信读书 / 豆瓣链接在已安装对应 App 时定向打开 App，否则回退系统浏览器。 */
+    /**
+     * 智能打开外链：微信读书 / 豆瓣链接在已安装对应 App 时定向打开 App，否则回退系统浏览器。
+     * 注意：不要用 resolveActivity 预检——即便 manifest 已声明 <queries>，
+     * 部分 ROM 对 https App Links 的 resolveActivity 仍会误报 null；直接启动，
+     * 捕获 ActivityNotFoundException 后再回退浏览器，才能可靠拉起微信读书 App。
+     */
     @JavascriptInterface
     public void openUrlSmart(final String url) {
         host.runOnUiThread(new Runnable() {
@@ -71,11 +76,11 @@ public class NativeUI {
                         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                         i.setPackage(pkg);
                         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        if (i.resolveActivity(host.getPackageManager()) != null) {
-                            host.startActivity(i);
-                            return;
-                        }
-                    } catch (Exception ignored) {}
+                        host.startActivity(i);
+                        return;                                                    // 成功拉起对应 App
+                    } catch (Exception ignored) {
+                        // 未安装该 App 或其不处理此链接 → 回退浏览器
+                    }
                 }
                 try {
                     Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));

@@ -14,11 +14,11 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$SCRIPT_DIR"
 APP="$ROOT/安卓工程"
 BUILD="$ROOT/.build"
-OUT="${OUT:-$ROOT/自律OS-v1.3.apk}"
+OUT="${OUT:-$ROOT/自律OS-v1.4.apk}"
 KS="$APP/签名/selfdrive.jks"
 
-VER_CODE="${VER_CODE:-22}"
-VER_NAME="${VER_NAME:-1.3.18}"
+VER_CODE="${VER_CODE:-23}"
+VER_NAME="${VER_NAME:-1.4.0}"
 MIN_SDK=21
 # targetSdk 保持 32，各机型兼容性最稳。
 TGT_SDK=32

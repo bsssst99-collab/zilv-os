@@ -9,6 +9,21 @@
     <!-- 打卡/就寝到点提醒 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Android 11+ 包可见性声明：允许检测并拉起微信读书 / 豆瓣 App，
+         缺少此声明时 resolveActivity/startActivity(setPackage) 会查询不到目标 App，
+         导致链接被静默回退到系统浏览器打开 -->
+    <queries>
+        <package android:name="com.tencent.weread" />
+        <package android:name="com.douban.frodo" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:host="weread.qq.com" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="weread" />
+        </intent>
+    </queries>
     <application
         android:label="自律日记"
         android:icon="@mipmap/ic_launcher"
