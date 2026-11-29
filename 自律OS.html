@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#EDF1F8">
+<meta name="theme-color" content="#FEFFF4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>自律日记</title>
@@ -30,9 +30,9 @@ try{
    ===================================================================== */
 :root{
   /* ---- 色彩 token（日间：浅色磨砂玻璃） ---- */
-  --pageBg:#EDF1F8;                       /* 页面画布 */
+  --pageBg:#FEFFF4;                       /* 页面画布：极浅暖白 */
   --bg:rgba(255,255,255,.58);             /* 玻璃底 */
-  --card:rgba(255,255,255,.52);           /* 卡片（磨砂玻璃） */
+  --card:rgba(255,255,255,.90);           /* 卡片（磨砂玻璃）：90% 不透明 */
   --card2:rgba(255,255,255,.78);          /* 输入框/次级实底 */
   --hi:rgba(255,255,255,.85);             /* 白色微高光描边 */
   --line:rgba(255,255,255,.85);           /* 分隔线/边框 */
@@ -47,8 +47,8 @@ try{
   --alphaLine:rgba(143,170,40,.40);
   --onacc:#FFFFFF;
   --chkLine:rgba(96,108,150,.42);         /* 未完成勾选圈描边 */
-  --quote-bg:linear-gradient(135deg,rgba(180,212,90,.20),rgba(234,203,78,.14));
-  --quote-border:rgba(143,170,40,.34);
+  --quote-bg:var(--card);                 /* 金句卡改用基础卡片底，不再绿色渐变 */
+  --quote-border:var(--line);
   --blob1:rgba(191,230,204,.30);
   --blob2:rgba(246,231,173,.26);
   --glass:rgba(255,255,255,.72);
@@ -91,8 +91,8 @@ try{
   --alphaLine:rgba(180,212,90,.30);
   --onacc:#06251F;
   --chkLine:rgba(148,163,196,.42);
-  --quote-bg:linear-gradient(135deg,rgba(180,212,90,.16),rgba(242,222,120,.10));
-  --quote-border:rgba(180,212,90,.32);
+  --quote-bg:var(--card);
+  --quote-border:var(--line);
   --blob1:rgba(191,230,204,.12);
   --blob2:rgba(246,231,173,.10);
   --glass:rgba(12,17,28,.92);
@@ -122,9 +122,29 @@ body.fit{height:100dvh;overflow:hidden}               /* 今日页一屏零滚�
 /* ===== 背景柔光斑：给磨砂玻璃提供可折射的色块 ===== */
 .blobs{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .blobs i{position:absolute;border-radius:50%;filter:blur(46px);transition:background .45s ease}
-.blobs i:nth-child(1){width:230px;height:230px;background:var(--blob1);top:-64px;left:-56px}
-.blobs i:nth-child(2){width:210px;height:210px;background:var(--blob2);top:170px;right:-72px}
-.blobs i:nth-child(3){width:240px;height:240px;background:var(--blob1);bottom:-48px;left:36px;opacity:.55}
+.blobs i:nth-child(1){width:200px;height:200px;background:var(--blob1);top:-64px;left:-56px}
+.blobs i:nth-child(2){width:190px;height:190px;background:var(--blob2);top:170px;right:-72px}
+.blobs i:nth-child(3){width:210px;height:210px;background:var(--blob1);bottom:-48px;left:36px;opacity:.55}
+/* 日间柔光斑：颜色 CSS 缓慢循环；位置由下方 JS 做慢速随机游走（纯随机目标，允许偶尔部分重叠，保持最小间距避免完全重合） */
+[data-theme="light"] .blobs i{will-change:transform,background}
+[data-theme="light"] .blobs i:nth-child(1){animation:blobColor1 24s ease-in-out infinite}
+[data-theme="light"] .blobs i:nth-child(2){animation:blobColor2 30s ease-in-out -8s infinite}
+[data-theme="light"] .blobs i:nth-child(3){animation:blobColor3 36s ease-in-out -16s infinite}
+@keyframes blobColor1{
+  0%,100%{background:rgba(255,232,158,.55)}
+  33%{background:rgba(196,232,184,.55)}
+  66%{background:rgba(184,216,246,.55)}
+}
+@keyframes blobColor2{
+  0%,100%{background:rgba(196,232,184,.50)}
+  33%{background:rgba(184,216,246,.55)}
+  66%{background:rgba(255,232,158,.55)}
+}
+@keyframes blobColor3{
+  0%,100%{background:rgba(184,216,246,.50)}
+  33%{background:rgba(255,232,158,.55)}
+  66%{background:rgba(196,232,184,.55)}
+}
 
 .wrap{width:100%;max-width:520px;margin:0 auto;padding:0 20px;
   flex:1;min-height:0;display:flex;flex-direction:column;position:relative;z-index:1}
@@ -132,32 +152,25 @@ body.fit{height:100dvh;overflow:hidden}               /* 今日页一屏零滚�
 body.fit #main{display:flex;flex-direction:column;gap:12px;overflow:hidden;padding-bottom:10px}
 body.fit #main>*{margin:0}
 
-/* ===== 头部：日期/星期 + 渐变问候语 + 日夜切换胶囊 ===== */
-.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+/* ===== 头部：日期/星期 + 渐变问候语 + 日夜间大圆形切换按钮 ===== */
+.hd{display:flex;justify-content:space-between;align-items:center;gap:12px;
   padding:calc(18px + var(--safeT)) 0 12px;flex:0 0 auto}
 .hd .date{font-size:12px;color:var(--dim);letter-spacing:.08em;line-height:1.3;
   font-variant-numeric:tabular-nums}
 .hd .hello{font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.01em;margin-top:7px}
 .hd .hello b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-.themewrap{display:flex;flex-direction:column;align-items:center;gap:5px;flex:0 0 auto}
-.themebtn{width:64px;height:30px;border-radius:99px;position:relative;flex:0 0 auto;
+.themewrap{flex:0 0 auto;display:flex;align-items:center}
+.themebtn{width:46px;height:46px;border-radius:50%;position:relative;flex:0 0 auto;
   border:1px solid var(--alphaLine);background:var(--accSoft);cursor:pointer;
-  transition:background .35s,border-color .35s;
-  box-shadow:inset 0 2px 6px rgba(20,30,60,.18)}
-.themebtn .t-sun,.themebtn .t-moon{position:absolute;top:50%;transform:translateY(-50%);
-  font-size:12px;line-height:1;transition:opacity .35s;pointer-events:none}
-.themebtn .t-sun{right:11px;color:var(--amber);opacity:.65}
-.themebtn .t-moon{left:11px;color:var(--tx);opacity:0}
-.themebtn .t-knob{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;
-  background:var(--grad);display:flex;align-items:center;justify-content:center;
-  box-shadow:0 2px 9px rgba(0,0,0,.30);
-  transition:transform .38s cubic-bezier(.4,0,.2,1)}
-.themebtn .t-knob::after{content:"☾";font-size:12px;line-height:1;color:#fff}
-[data-theme="light"] .themebtn .t-sun{opacity:0}
-[data-theme="light"] .themebtn .t-moon{opacity:.65}
-[data-theme="light"] .themebtn .t-knob{transform:translateX(34px)}
-[data-theme="light"] .themebtn .t-knob::after{content:"☀"}
-.themelab{font-size:10px;color:var(--dim);letter-spacing:.14em}
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 12px rgba(80,95,140,.12);
+  transition:background .35s,border-color .35s,box-shadow .35s}
+.themebtn .t-sun,.themebtn .t-moon{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:24px;line-height:1;transition:opacity .35s,transform .35s;pointer-events:none}
+.themebtn .t-sun{color:var(--acc);opacity:0;transform:rotate(-30deg) scale(.75)}
+.themebtn .t-moon{color:var(--tx);opacity:0;transform:rotate(30deg) scale(.75)}
+[data-theme="light"] .themebtn .t-sun{opacity:1;transform:translateY(-2px)}
+[data-theme="dark"] .themebtn .t-moon{opacity:1;transform:none}
 
 /* ===== 区块标题行 ===== */
 .sec{display:flex;justify-content:space-between;align-items:baseline;flex:0 0 auto;
@@ -171,8 +184,9 @@ body.fit #main>*{margin:0}
 .quote{flex:0 0 auto;min-height:100px;max-height:106px;margin-top:6px;border-radius:var(--r);
   padding:15px 16px;background:var(--quote-bg);
   border:1px solid var(--quote-border);
+  box-shadow:var(--shadow);
   position:relative;overflow:hidden;
-  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   display:flex;align-items:center;gap:14px;cursor:pointer;
   transition:transform .18s var(--ease),background .45s,border-color .45s}
 .quote:active{transform:scale(.985)}
@@ -186,12 +200,10 @@ body.fit #main>*{margin:0}
 .quote .qcover{flex:0 0 42px;width:42px;height:56px;border-radius:6px;overflow:hidden;position:relative;
   background:var(--card2);box-shadow:0 3px 8px -2px rgba(10,16,30,.30);display:block;z-index:1}
 .quote .qcover img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
-.quote .qcover::before{content:"";position:absolute;top:0;left:0;bottom:0;width:7px;z-index:1;
-  background:linear-gradient(90deg,rgba(0,0,0,.26),rgba(0,0,0,0));pointer-events:none}  /* 书脊暗部 */
 .quote .qcover.qa{display:flex;align-items:center;justify-content:center;color:var(--acc);
   background:var(--accSoft)}
 .quote .qcover.qa::after{content:"📖";font-size:20px}
-.quote .qmark{position:absolute;top:3px;left:6px;font-size:66px;line-height:1;color:var(--acc);opacity:.30;
+.quote .qmark{position:absolute;top:3px;left:6px;font-size:66px;line-height:1;color:#f4d45a;opacity:.30;
   font-family:Georgia,"Times New Roman",serif;font-weight:700;filter:blur(1.5px);
   pointer-events:none;user-select:none;z-index:0}
 
@@ -212,25 +224,23 @@ body.fit #main>*{margin:0}
 .tsk .chk{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;
   border:1.5px solid var(--chkLine);display:flex;align-items:center;justify-content:center;
   font-size:12px;font-style:normal;color:transparent;transition:.2s;flex:0 0 auto}
-.tsk .ico{width:36px;height:36px;flex:0 0 36px;border-radius:var(--rico);
-  background:var(--accSoft);border:1px solid var(--alphaLine);
-  display:flex;align-items:center;justify-content:center;font-size:18px;
-  transition:background .25s,border-color .25s}
-.tsk .nm{font-size:14px;font-weight:700;line-height:1.25;color:var(--tx);margin-top:auto}
+.tsk .nm{font-size:18px;font-weight:700;line-height:1.2;color:var(--tx);margin-top:auto}
 .tsk .st{font-size:11px;font-weight:400;color:var(--dim);margin-top:4px;line-height:1.5;
   max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.tsk.done{border-color:var(--alphaLine)}
+.tsk.done{background:linear-gradient(to top left,rgba(229,232,99,.90),rgba(252,241,93,.90));border:0;box-shadow:none}
+.tsk.done:active{transform:scale(.97);box-shadow:none}
 .tsk.done .glow{background:var(--accGlow);opacity:.22}
 .tsk.done .chk{background:var(--accGlow);border-color:var(--accGlow);color:var(--onacc)}
-.tsk.done .ico{background:var(--accSoft);border-color:var(--alphaLine)}
-.tsk.done .nm{color:var(--dim)}
-/* 打卡后照片缩略图：固定在卡片右下角（36px、圆角、描边） */
-.tsk .pthumb{position:absolute;right:10px;bottom:10px;width:36px;height:36px;border-radius:10px;
+.tsk.done .pthumb{border-color:var(--alphaLine)}
+.tsk.done .nm{color:#FFFFFF}
+.tsk.done .st{color:#FFFFFF}
+/* 打卡后照片/表情缩略图：移到卡片左上角（原 emoji 位置） */
+.tsk .pthumb{position:absolute;left:12px;top:14px;width:36px;height:36px;border-radius:10px;
   object-fit:cover;border:1px solid var(--alphaLine);z-index:2;
   box-shadow:0 3px 8px rgba(10,16,30,.25);cursor:pointer}
 /* 心情表情：直接放置，不加小范围框 */
 .tsk .pthumb.mood{width:40px;height:40px;border:0;border-radius:0;background:none;box-shadow:none}
-.tsk.withthumb .st{max-width:calc(100% - 40px)}
+.tsk.withthumb .st{max-width:100%}
 
 /* ===== 通用面板 / 卡片 / 按钮 ===== */
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;
@@ -466,8 +476,7 @@ textarea::placeholder{color:var(--dim2)}
       <div class="hello" id="hdHello"></div>
     </div>
     <div class="themewrap">
-      <button class="themebtn" id="themeBtn" aria-label="切换日间 / 夜间模式" title="切换日间 / 夜间模式"><span class="t-sun">☀</span><span class="t-moon">☾</span><span class="t-knob"></span></button>
-      <span class="themelab" id="themeLab">夜间</span>
+      <button class="themebtn" id="themeBtn" aria-label="切换日间 / 夜间模式" title="切换日间 / 夜间模式"><span class="t-sun">☀</span><span class="t-moon">☾</span></button>
     </div>
   </header>
   <main id="main"></main>
@@ -500,7 +509,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.6.1";
+const APP_VERSION = "1.6.2";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -866,7 +875,7 @@ function applyTheme(){
   const lab = document.getElementById("themeLab");
   if(lab) lab.textContent = dark ? "夜间" : "日间";
   const meta = document.querySelector('meta[name="theme-color"]');
-  if(meta) meta.setAttribute("content", dark?"#060911":"#EDF1F8");
+  if(meta) meta.setAttribute("content", dark?"#060911":"#FEFFF4");
   try{ if(window.NativeUI && window.NativeUI.setDark) window.NativeUI.setDark(dark); }catch(e){}
 }
 if(window.matchMedia){
@@ -1033,14 +1042,13 @@ function tskCard(id, rec, sub){
   }
   return `<div class="tsk ${done?"done":""}${thumb?" withthumb":""}" data-do="${id}">
     <i class="glow"></i><i class="chk">✓</i>
-    <div class="ico">${t.ico}</div>
     <div class="nm">${t.nm}</div>
     <div class="st">${st}</div>
     ${thumb}
   </div>`;
 }
 /* 未打卡时任务卡下方的提示文案（已打卡时由 tskCard 直接展示打卡结果） */
-function buildWakeSub(){ return `拍洗漱完的照片 · ${S.settings.wake} 起床`; }
+function buildWakeSub(){ return `拍摄早起照片·${S.settings.wake}起`; }
 function buildOutSub(){ return "定位或户外照"; }
 function buildGymSub(){ return "记录训练类型与时长"; }
 function buildMoodSub(){ return "一句话记录今天的状态"; }
@@ -1767,6 +1775,79 @@ setTimeout(()=>{ if(window.NativeUI) checkUpdate(true); }, 1500);   /* 启动自
 document.getElementById("updGo").onclick = downloadUpdate;
 document.getElementById("updLater").onclick = closeUpdModal;
 document.getElementById("updMask").onclick = e=>{ if(e.target.id === "updMask") closeUpdModal(); };
+</script>
+<script>
+/* ===== 日间柔光斑：慢速纯随机游走 =====
+   目标点每次随机生成；到达后重新随机。运行中以极小推力避免两颗完全重合，
+   允许偶尔部分叠加。夜间主题自动停用并复位。 */
+(function(){
+  var blobs = Array.prototype.slice.call(document.querySelectorAll(".blobs i"));
+  if(!blobs.length) return;
+  var sizes = [200,190,210];
+  var MIN_TARGET = 130;   /* 随机目标之间的最小中心距 */
+  var MIN_REPEL  = 70;    /* 运行中最小中心距，防完全重合 */
+  var rand = function(a,b){ return a + Math.random()*(b-a); };
+  var isDark = function(){ return document.documentElement.getAttribute("data-theme") === "dark"; };
+  function base(i){
+    var s = sizes[i], w = window.innerWidth, h = window.innerHeight;
+    if(i===0) return {x:-56 + s/2, y:-64 + s/2};
+    if(i===1) return {x:w + 72 - s/2, y:170 + s/2};
+    return {x:36 + s/2, y:h + 48 - s/2};
+  }
+  var st = [], lightOn = false, last = 0;
+  function setTarget(s){
+    var w = window.innerWidth, h = window.innerHeight, c = null;
+    for(var k=0;k<60;k++){
+      var p = {x:rand(-30,w+30), y:rand(-30,h+30)};
+      if(st.every(function(o){ return o===s || Math.hypot(o.tx-p.x,o.ty-p.y) > MIN_TARGET; })){ c=p; break; }
+    }
+    if(!c) c = {x:rand(-30,w+30), y:rand(-30,h+30)};
+    s.tx = c.x; s.ty = c.y;
+  }
+  function init(){
+    st = blobs.map(function(el,i){
+      var b = base(i);
+      return {el:el, i:i, x:b.x, y:b.y, tx:b.x, ty:b.y, speed:rand(11,18)};
+    });
+    st.forEach(setTarget);
+    lightOn = true;
+    last = performance.now();
+  }
+  function reset(){
+    st.forEach(function(s){ s.el.style.transform = "none"; });
+    st = []; lightOn = false;
+  }
+  function frame(now){
+    var dt = Math.min((now-last)/1000, 0.05); last = now;
+    if(isDark() && lightOn) reset();
+    if(!isDark() && !lightOn) init();
+    if(!isDark() && st.length){
+      st.forEach(function(s){
+        var dx=s.tx-s.x, dy=s.ty-s.y, d=Math.hypot(dx,dy);
+        if(d<6){ setTarget(s); return; }
+        var step = Math.min(d, s.speed*dt);
+        s.x += dx/d*step; s.y += dy/d*step;
+      });
+      for(var i=0;i<st.length;i++){
+        for(var j=i+1;j<st.length;j++){
+          var a=st[i], b=st[j], dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy);
+          if(d<1){ dx=rand(-1,1); dy=rand(-1,1); d=Math.hypot(dx,dy)||1; }
+          if(d<MIN_REPEL){
+            var push=(MIN_REPEL-d)/2;
+            a.x -= dx/d*push; a.y -= dy/d*push;
+            b.x += dx/d*push; b.y += dy/d*push;
+          }
+        }
+      }
+      st.forEach(function(s){
+        var b = base(s.i);
+        s.el.style.transform = "translate(" + (s.x-b.x).toFixed(1) + "px," + (s.y-b.y).toFixed(1) + "px)";
+      });
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
 </script>
 </body>
 </html>

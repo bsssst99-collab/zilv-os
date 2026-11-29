@@ -1,5 +1,6 @@
 {
-  "version": "1.6.1",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.6.1.apk",
-  "notes": "v1.6.1：① 导出备份彻底修复——新增 NativeUI.saveJsonFile 原生桥，直接写文件到手机外部存储（文件名 自律日记备份-yyyy-MM-dd.json，Toast 提示保存路径），无需剪贴板无需额外权限；② 所有 toast 弱提示时长 2.2s→1s；③ 心情日历三天前半屏弹窗重写：无记录的卡片删掉绿色act字样且不可点击，有记录的卡片点击弹出只读详情弹窗（展示打卡时间/距离/时长/心情+照片，无修改选项）。"
+  "version": "1.6.2",
+  "versionCode": 34,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.6.2.apk",
+  "notes": "v1.6.2：今日页视觉改版——右上角日夜切换改为46px圆按钮+绿色太阳；任务标题18px、已打卡卡片改为黄绿渐变底且无描边白字，照片/表情缩略图移至左上角；金句卡改基础卡片样式、引号改#f4d45a、移除书封灰条；日间底色#FEFFF4，柔光斑慢速随机飘动；早起打卡文案更新。"
 }
