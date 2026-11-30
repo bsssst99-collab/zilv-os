@@ -1,6 +1,6 @@
 {
-  "version": "1.6.2",
-  "versionCode": 34,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.6.2.apk",
-  "notes": "v1.6.2：今日页视觉改版——右上角日夜切换改为46px圆按钮+绿色太阳；任务标题18px、已打卡卡片改为黄绿渐变底且无描边白字，照片/表情缩略图移至左上角；金句卡改基础卡片样式、引号改#f4d45a、移除书封灰条；日间底色#FEFFF4，柔光斑慢速随机飘动；早起打卡文案更新。"
+  "version": "1.6.11",
+  "versionCode": 35,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.6.11.apk",
+  "notes": "v1.6.11：新增打卡任务自选——设置页可勾选早起/出门/运动/学习/阅读/心情(心情必选、最多4项最少1项)，勾选即时同步主页；新增学习打卡与阅读打卡(内容+30分钟/1小时/1.5小时/2小时+时长+可选照片)；主页任务区按数量自适应(1居中/2并排/3上二下一/4方格)；修复历史日期日历点亮误用今日配置的bug。"
 }

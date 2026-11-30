@@ -14,11 +14,11 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$SCRIPT_DIR"
 APP="$ROOT/安卓工程"
 BUILD="$ROOT/.build"
-OUT="${OUT:-$ROOT/dist/zilv-os-v1.6.2.apk}"
+OUT="${OUT:-$ROOT/dist/zilv-os-v1.6.11.apk}"
 KS="$APP/签名/selfdrive.jks"
 
-VER_CODE="${VER_CODE:-34}"
-VER_NAME="${VER_NAME:-1.6.2}"
+VER_CODE="${VER_CODE:-35}"
+VER_NAME="${VER_NAME:-1.6.11}"
 MIN_SDK=21
 # targetSdk 保持 32，各机型兼容性最稳。
 TGT_SDK=32
