@@ -207,11 +207,13 @@ body.fit #main>*{margin:0}
   font-family:Georgia,"Times New Roman",serif;font-weight:700;filter:blur(1.5px);
   pointer-events:none;user-select:none;z-index:0}
 
-/* ===== 今日任务：2×2 网格（图标左上 · 名称沉底 · 右上勾选圈 · 完成光晕 · 缩略图右下角） ===== */
+/* ===== 今日任务：固定方形区域（以 4 卡 2×2 为基准），卡片在区域内居中 =====
+   区域高度恒定为 4 卡时的高度，作息卡位置固定不随卡片数变化。 */
 .taskgrid{flex:0 0 auto;display:flex;flex-wrap:wrap;justify-content:center;
-  gap:12px;align-content:flex-start}
+  gap:12px;align-content:center;width:100%;aspect-ratio:1/1}
 /* 每张卡固定宽度≈屏幕一半，flex 自动换行并整体居中：
-   1 张居中、2 张并排、3 张上二下一(末张居中)、4 张 2×2，尺寸始终一致 */
+   1 张居中、2 张并排、3 张上二下一(末张居中)、4 张 2×2，尺寸始终一致；
+   任务区固定为方形，卡片整体在区域内水平+垂直居中 */
 .tsk{border-radius:var(--rlg);background:var(--card);border:1px solid var(--line);
   padding:14px 12px 12px;box-shadow:var(--shadow);
   display:flex;flex-direction:column;align-items:flex-start;gap:0;min-height:0;
@@ -516,7 +518,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.6.11";
+const APP_VERSION = "1.6.12";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -567,19 +569,21 @@ function SHOT_IMG(p){
   return `<img src="${p}" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit">`;
 }
 
-/* ===== 每日金句：微信读书划线笔记（Agent Gateway，随机展示），失败回退一言 =====
-   点击卡片 → 跳微信读书对应书籍/笔记；双击 → 随机换一条 */
+/* ===== 每日金句：微信读书划线笔记（Agent Gateway，按天展示），失败回退一言 =====
+   点击卡片 → 唤起书摘详情；详情内「换一条」按钮刷新 */
 const WEREAD_API = "https://i.weread.qq.com/api/agent/gateway";
 /* key 不写死在代码里：设置页可填写自己的微信读书 Key（存本机），未填写时金句回退一言 */
 const WR_SKILL_VERSION = "1.0.6";
 const QUOTE_API = "https://v1.hitokoto.cn/?c=j&c=d&c=k&c=h&c=i";
-const WR_POOL_LS = "selfdrive.wrp.v4";      // v4：划线条目携带 bookId/chapterUid/range，拼官方 weread:// 深度链接直达划线位置（旧池无 range，弃用）
+const WR_POOL_LS = "selfdrive.wrp.v5";      // v5：全量笔记池（划线+想法点评）+ 洗牌袋一轮不重复
+const DQ_LS = "selfdrive.dailyquote.v1";    // 今日金句：{date:"YYYY-MM-DD", quote}；同一天冷启动不换，跨天自动换
 function wrKey(){ try{ return ((S && S.settings && S.settings.wereadKey) || "").trim(); }catch(e){ return ""; } }
-const WR_POOL_TTL = 3 * 86400000;           // 划线池每 3 天自动补抓一本书
-const WR_POOL_MIN = 20;                     // 池内少于这个条数就自动补抓，避免翻来覆去只有几条
-const WR_POOL_MAX = 300;                    // 划线池上限（太大会拖慢 localStorage）
+const WR_POOL_TTL = 3 * 86400000;           // 全量笔记每 3 天后台重抓一次，保持新鲜
+const WR_POOL_MAX = 500;                    // 池上限（避免 localStorage 过大）
 let _curQuote = null;                       // 本次会话展示的金句
 let _wrLoading = false;
+function dailyQuote(){ try{ return JSON.parse(localStorage.getItem(DQ_LS))||null; }catch(e){ return null; } }
+function saveDailyQuote(q){ try{ localStorage.setItem(DQ_LS, JSON.stringify({date:today(), quote:q})); }catch(e){} }
 
 function wrPool(){
   try{ return JSON.parse(localStorage.getItem(WR_POOL_LS)) || null; }catch(e){ return null; }
@@ -596,59 +600,116 @@ async function wrCall(api, extra){
   return await r.json();
 }
 
-/* 随机挑一本「尚未抓过」的书并抓取其划线；exclude 为已抓过的 bookId，保证每次刷新都有新书 */
-async function wrFetchOneBook(exclude){
-  const nb = await wrCall("/user/notebooks", {count: 100});
-  const books = (nb && nb.books || []).filter(b => (b.noteCount || 0) + (b.reviewCount || 0) > 0);
-  if(!books.length) throw new Error("没有带笔记的书");
-  const rest = books.filter(b => !(exclude || []).includes(b.bookId));
-  const pool = rest.length ? rest : books;
-  const pick = pool[Math.floor(Math.random() * pool.length)];
-  const bm = await wrCall("/book/bookmarklist", {bookId: pick.bookId});
-  const bk = (bm && bm.book) || {};
-  const nbk = pick.book || {};
-  const ups = (bm && bm.updated) || [];
-  const items = ups.map(u => ({
-    type:"weread",
-    t:  (u.markText || "").trim(),
-    bt: bk.title  || nbk.title || "",
-    ba: bk.author || nbk.author || "",
-    cv: bk.cover  || nbk.cover || "",
-    bl: bk.readerLink || bk.deepLink || nbk.readerLink || nbk.deepLink || "",
-    bookId: String(pick.bookId || ""),
-    chapterUid: u.chapterUid || 0,
-    rg: String(u.range || "")
-  })).filter(x => x.t && x.t.length >= 4);
-  return {bookId: pick.bookId, items};
+/* 分页拉取「全部有笔记的书」：/user/notebooks 用 count+lastSort 游标翻页，直到 hasMore=0 */
+async function wrAllBooks(){
+  const books = [];
+  let lastSort = 0, guard = 0;
+  while(guard++ < 200){
+    const extra = {count: 100};
+    if(lastSort) extra.lastSort = lastSort;
+    const nb = await wrCall("/user/notebooks", extra);
+    const bs = (nb && nb.books) || [];
+    books.push(...bs);
+    if(nb && nb.hasMore === 1 && bs.length){
+      const ns = bs[bs.length-1].sort;
+      if(!ns || ns === lastSort) break;
+      lastSort = ns;
+    } else break;
+  }
+  return books.filter(b => (b.noteCount||0) + (b.reviewCount||0) + (b.bookmarkCount||0) > 0);
 }
 
-/* 划线池结构：{ts, items, done}。force 时必补抓一本新书；否则仅在池空 / 条数不足 / 过期时补抓 */
+/* 抓单本书的全部笔记：划线(/book/bookmarklist) + 想法点评(/review/list/mine) */
+async function wrFetchBookNotes(book){
+  const bid = String(book.bookId || "");
+  const nbk = book.book || {};
+  const out = [];
+  /* 划线 */
+  try{
+    const bm = await wrCall("/book/bookmarklist", {bookId: bid});
+    const bk = (bm && bm.book) || {};
+    const ups = (bm && bm.updated) || [];
+    ups.forEach(u=>{
+      const t = (u.markText || "").trim();
+      if(t.length >= 4) out.push({
+        type:"weread", t,
+        bt: bk.title  || nbk.title  || "",
+        ba: bk.author || nbk.author || "",
+        cv: bk.cover  || nbk.cover  || "",
+        bl: bk.readerLink || bk.deepLink || nbk.readerLink || nbk.deepLink || "",
+        bookId: bid, chapterUid: u.chapterUid || 0, rg: String(u.range || "")
+      });
+    });
+  }catch(e){}
+  /* 想法 / 点评：synckey 游标翻页，content 为正文，abstract 为对应原文 */
+  try{
+    let synckey = 0, guard = 0;
+    while(guard++ < 100){
+      const rv = await wrCall("/review/list/mine", {bookid: bid, count: 100, synckey});
+      const list = (rv && rv.reviews) || [];
+      list.forEach(r=>{
+        const rev = (r && r.review) || {};
+        const c = (rev.content || "").trim();
+        if(c.length >= 2) out.push({
+          type:"weread", t: c, note:"想法",
+          bt: nbk.title || "", ba: nbk.author || "", cv: nbk.cover || "",
+          bl: "",
+          bookId: bid, chapterUid: rev.chapterUid || 0, rg: String(rev.range || "")
+        });
+      });
+      if(rv && rv.hasMore === 1 && rv.synckey && rv.synckey !== synckey) synckey = rv.synckey;
+      else break;
+    }
+  }catch(e){}
+  return out;
+}
+
+/* 全量笔记池结构：{ts, items, queue, done}。
+   items = 全部划线+想法点评；queue = 洗牌袋(未抽过的条目下标)；
+   抽过的从 queue 移除，queue 空了才重新洗牌——保证一轮内绝不重复，刷完一轮才可能再遇到。
+   done 记录已抓全的书 bookId，full=true 表示已完成一次全量抓取。 */
 async function wrEnsurePool(force){
-  if(!wrKey()) return null;                 // 未配置 key：不抓划线
+  if(!wrKey()) return null;                 // 未配置 key：不抓
   let p = wrPool();
-  const stale = !p || !p.items || !p.items.length
-    || (Date.now() - p.ts) >= WR_POOL_TTL || p.items.length < WR_POOL_MIN;
-  if(!force && !stale) return p;
+  const stale = !p || !p.full || (Date.now() - p.ts) >= WR_POOL_TTL;
+  if(!force && !stale) return p;            // 未过期：直接返回旧池，后台抓取另行触发
   if(_wrLoading) return p;
   _wrLoading = true;
   try{
-    p = (p && p.items) ? p : {ts: 0, items: [], done: []};
-    const fresh = await wrFetchOneBook(p.done || []);
-    const seen = {};
-    p.items.forEach(x => seen[x.t] = 1);
-    fresh.items.forEach(x => { if(!seen[x.t]) p.items.push(x); });
-    p.done = (p.done || []).concat(fresh.bookId).slice(-200);
-    if(p.items.length > WR_POOL_MAX) p.items = p.items.slice(p.items.length - WR_POOL_MAX);
+    p = (p && p.items) ? p : {ts: 0, items: [], queue: [], done: [], full: false};
+    const books = await wrAllBooks();
+    let all = [];
+    for(const b of books){
+      try{ all = all.concat(await wrFetchBookNotes(b)); }catch(e){}
+    }
+    /* 去重：同一条笔记文本只保留一份 */
+    const seen = {}, uniq = [];
+    all.forEach(x=>{ if(x.t && !seen[x.t]){ seen[x.t] = 1; uniq.push(x); } });
+    if(uniq.length) p.items = uniq.slice(0, WR_POOL_MAX);
+    p.done = books.map(b=>String(b.bookId||""));
+    p.full = true;
     p.ts = Date.now();
+    wrShuffle(p);                            // 重建洗牌袋（保留当前这条的位置体验）
     wrSavePool(p);
     return p;
   } finally { _wrLoading = false; }
 }
 
+/* 洗牌袋：把 items 的下标随机打乱成队列，cursor 顺序取，取过的移除 */
+function wrShuffle(p){
+  const idx = p.items.map((_,i)=>i);
+  for(let i=idx.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=idx[i]; idx[i]=idx[j]; idx[j]=t; }
+  p.queue = idx;
+}
+
+/* 从洗牌袋取一条：保证一轮内不重复；队列空了才重新洗牌 */
 function pickFromPool(){
   const p = wrPool();
   if(!p || !p.items || !p.items.length) return null;
-  return p.items[Math.floor(Math.random() * p.items.length)];
+  if(!p.queue || !p.queue.length){ wrShuffle(p); }
+  const idx = p.queue.shift();
+  wrSavePool(p);
+  return p.items[idx] || null;
 }
 
 /* 一言兜底（无网络 / 划线池为空时占位展示） */
@@ -704,7 +765,7 @@ function quoteCardInner(){
 }
 function quoteCard(){ return `<div class="quote" id="quoteCard">${quoteCardInner()}</div>`; }
 function renderQuoteCard(){ const el=document.getElementById("quoteCard"); if(el) el.innerHTML=quoteCardInner(); }
-function applyQuote(q){ _curQuote = q; renderQuoteCard(); }
+function applyQuote(q){ _curQuote = q; saveDailyQuote(q); renderQuoteCard(); }
 
 /* 打开外链：优先走原生桥（会把微信读书 / 豆瓣链接定向到对应 App），无桥则浏览器跳转 */
 function openUrl(url){
@@ -775,17 +836,14 @@ function openQuoteDetail(){
   document.getElementById("qdNext").onclick = ()=>{ closeSheet(); refreshQuote(); };
 }
 
-/* 换一条划线（详情弹窗与顶栏入口）：每次先补抓一本新书保证新鲜感；未配置 key 或抓取失败则走一言 → 本地书摘 */
+/* 换一条笔记（详情弹窗与顶栏入口）：从洗牌袋顺序取，一轮内不重复；
+   后台异步补抓全量笔记（不阻塞换条），未配置 key 或无笔记则走一言 → 本地书摘 */
 async function refreshQuote(){
   if(wrKey()){
-    try{ await wrEnsurePool(true); }catch(e){}
-    const p = wrPool();
-    const items = (p && p.items || []).filter(x => !_curQuote || x.t !== _curQuote.t);
-    if(items.length){
-      applyQuote(items[Math.floor(Math.random() * items.length)]);
-      toast("已换一条划线");
-      return;
-    }
+    /* 后台补抓，不等待：抓完会重建池子，下次换条生效 */
+    wrEnsurePool(false).catch(()=>{});
+    const q = pickFromPool();
+    if(q){ applyQuote(q); toast("已换一条笔记"); return; }
   }
   const h = await fetchOnlineQuote();
   if(h){ applyQuote(h); toast("已换一条金句"); return; }
@@ -802,24 +860,51 @@ function onQuoteTap(){
   toast("在设置中输入微信读书key即可展示划线笔记哦");
 }
 
-/* 初次渲染后调用：配置了 key 且池中有划线则随机展示；无网络时优雅回退预设本地书摘（不显示报错红字） */
+/* 初次渲染 / 切回今日页调用：
+   1) 今天已锁定一条（含冷启动、切页）→ 直接沿用存储的那条，绝不重新抽；
+   2) 跨天或尚无记录 → 从洗牌袋抽一条新的并锁定为今日金句；
+   3) 后台按需抓全量笔记，抓完若当前是兜底内容则替换为真实笔记（同样锁定今日）。 */
 function primeOnlineQuote(){
-  if(_curQuote) return;
-  const q = pickFromPool();
-  if(q){ _curQuote = q; renderQuoteCard(); return; }
-  fetchOnlineQuote().then(h => {
-    if(_curQuote) return;
-    if(h){ _curQuote = h; renderQuoteCard(); return; }
-    const l = LOCAL_QUOTES[Math.floor(Math.random()*LOCAL_QUOTES.length)];
-    if(l){ _curQuote = l; renderQuoteCard(); }
-  });
+  const dq = dailyQuote();
+  if(dq && dq.date === today() && dq.quote){
+    _curQuote = dq.quote; renderQuoteCard(); return;   // 同一天：冷启动/切页都不刷新
+  }
+  /* 跨天或首次：抽一条新的今日金句 */
+  const q = wrKey() ? pickFromPool() : null;
+  if(q){ applyQuote(q); }
+  else{
+    fetchOnlineQuote().then(h => {
+      if(dq && dailyQuote() && dailyQuote().date === today()) return;   // 期间已被锁定则不覆盖
+      const pick = h || LOCAL_QUOTES[Math.floor(Math.random()*LOCAL_QUOTES.length)];
+      if(pick) applyQuote(pick);
+    });
+  }
   if(wrKey()) wrEnsurePool(false).then(() => {
-    if(!_curQuote || _curQuote.type !== "weread"){
+    const cur = dailyQuote();
+    if(!cur || cur.date !== today() || !cur.quote || cur.quote.type !== "weread"){
       const nq = pickFromPool();
       if(nq) applyQuote(nq);
     }
   }).catch(()=>{});
 }
+
+/* 跨天检测：App 常驻时过了凌晨 0 点自动换一条今日金句（每 30 秒检查一次日期）。
+   冷启动时由 primeOnlineQuote 依据 dailyQuote 日期判断，两者共用同一份今日记录。 */
+setInterval(()=>{
+  try{
+    const dq = dailyQuote();
+    if(dq && dq.date === today() && dq.quote) return;   // 仍是今天：不动
+    /* 已跨天：抽一条新的今日金句 */
+    if(wrKey()){
+      const q = pickFromPool();
+      if(q){ applyQuote(q); return; }
+    }
+    fetchOnlineQuote().then(h=>{
+      const pick = h || LOCAL_QUOTES[Math.floor(Math.random()*LOCAL_QUOTES.length)];
+      if(pick) applyQuote(pick);
+    });
+  }catch(e){}
+}, 30000);
 function allDone(d,k){ if(!d) return false; const ids=activeIds(k); return ids.length>0 && ids.every(f=>!!d[f]); }
 const PHOTO_KEEP_DAYS = 24;
 
@@ -1804,9 +1889,9 @@ function renderSet(){
     const el = document.getElementById("setWrKey");
     S.settings.wereadKey = (el.value || "").trim();
     save();
-    try{ localStorage.removeItem(WR_POOL_LS); }catch(e){}   /* key 变了，划线池重建 */
-    if(_curQuote){ _curQuote = null; primeOnlineQuote(); }
-    if(S.settings.wereadKey){ toast("已保存，正在拉取你的划线…"); wrEnsurePool(true).catch(()=>{}); }
+    try{ localStorage.removeItem(WR_POOL_LS); localStorage.removeItem(DQ_LS); }catch(e){}   /* key 变了：划线池与今日金句都重建 */
+    _curQuote = null; primeOnlineQuote();
+    if(S.settings.wereadKey){ toast("已保存，正在拉取你的全部笔记…"); wrEnsurePool(true).catch(()=>{}); }
     else { toast("已保存，金句将使用一言"); }
     renderAll();
   };
@@ -1821,7 +1906,7 @@ function renderSet(){
   document.getElementById("btnImport").onclick = ()=> jsonInput.click();
   document.getElementById("setReset").onclick = ()=>{
     if(confirm("确定清空全部记录？无法恢复。")){
-      localStorage.removeItem(LS); S=load(); applyTheme(); renderAll(); closeSheet(); toast("已清空");
+      localStorage.removeItem(LS); try{ localStorage.removeItem(DQ_LS); localStorage.removeItem(WR_POOL_LS); }catch(e){} _curQuote=null; S=load(); applyTheme(); renderAll(); closeSheet(); toast("已清空");
     }
   };
 }
