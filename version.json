@@ -1,7 +1,7 @@
 {
-  "version": "1.7.3",
-  "versionCode": 40,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.7.3.apk",
-  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/dist/zilv-os-v1.7.3.apk",
-  "notes": "v1.7.3：修复版本号错误导致的更新弹窗死循环；修复聊天记录无法滑动（触摸拦截误伤）；聊天页固定为屏幕2/3高度并新增关闭按钮，内容再多不再顶满全屏；修复Android 10及以下机型键盘弹出tab上移复发；心情显示三处统一（不再把「平静」当低落）；更新下载增加raw源兜底；设置页小苗头像改为动画球；备份新增烟花标记并自动清理90天前旧标记；烟花音效资源用完即释放；聊天消息显示时间；移除调试入口。"
+  "version": "1.7.4",
+  "versionCode": 41,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.7.4.apk",
+  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/dist/zilv-os-v1.7.4.apk",
+  "notes": "v1.7.4：小苗回复不再被截断省略（深聊可完整说完，上限放宽到150字）；修复设置页小苗icon每进一次多复制一个（id 冲突导致动画引擎叠加，也是卡顿主因）；弹层关闭/切页时释放动画引擎，修复累积卡顿；修复键盘弹出后底部 tab 上移与滑动漂移（Android 11+ 同样排除软键盘高度）；小苗核心人设开放编辑（默认内置，可整段改、可一键恢复），随备份带走。"
 }

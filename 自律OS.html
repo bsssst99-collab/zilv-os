@@ -518,10 +518,10 @@ textarea::placeholder{color:var(--dim2)}
   background:var(--amber);box-shadow:0 0 8px var(--amber);opacity:0;transition:opacity .25s var(--ease);z-index:2}
 .miao-entry.hot .mdot{opacity:1}
 /* grok 球：亮蓝渐变 + 白眼 + 柔和蓝光晕 */
-#miaoBall,#mchatBall{
+#miaoBall,#miaoBallSet,#mchatBall{
   filter:drop-shadow(0 2px 7px rgba(90,165,220,.28)) drop-shadow(0 0 3px rgba(255,255,255,.7));
   -webkit-filter:drop-shadow(0 2px 7px rgba(90,165,220,.28)) drop-shadow(0 0 3px rgba(255,255,255,.7))}
-[data-theme="dark"] #miaoBall,[data-theme="dark"] #mchatBall{
+[data-theme="dark"] #miaoBall,[data-theme="dark"] #miaoBallSet,[data-theme="dark"] #mchatBall{
   filter:drop-shadow(0 2px 9px rgba(90,165,220,.32)) drop-shadow(0 0 4px rgba(255,255,255,.28));
   -webkit-filter:drop-shadow(0 2px 9px rgba(90,165,220,.32)) drop-shadow(0 0 4px rgba(255,255,255,.28))}
 
@@ -625,7 +625,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.7.3";
+const APP_VERSION = "1.7.4";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -1178,6 +1178,7 @@ function closeSheet(){
     _sheetCloseTimer = null;
     modal.classList.remove("show","closing");
     sheet.innerHTML = "";
+    if(typeof miaoPruneBalls === "function") miaoPruneBalls();   /* 弹层关了，里面的小球动画引擎一并释放 */
   }, 180);
 }
 modal.addEventListener("click", e=>{ if(e.target === modal) closeSheet(); });
@@ -1923,7 +1924,7 @@ function renderSet(){
   <div class="panel">
     <div class="panel-h">小苗</div>
     <div class="miao-hero">
-      <div class="big" id="miaoBall"></div>
+      <div class="big" id="miaoBallSet"></div>
       <div>
         <div class="ht">小苗</div>
         <div class="hs">住在你手机里的朋友。话少，偶尔冒出一句——<br>提醒打卡、关心你，或只是有点小想法。</div>
@@ -2043,7 +2044,7 @@ function renderSet(){
     renderAll();
   };
   /* ---- 小苗面板 ---- */
-  if(typeof miaoMakeBall === "function") miaoMakeBall("#miaoBall", 46);   /* 设置页头像换成动画球 */
+  if(typeof miaoMakeBall === "function") miaoMakeBall("#miaoBallSet", 46);   /* 设置页头像换成动画球（独立 id，勿与顶部入口球重名） */
   const mOn = document.getElementById("miaoOn");
   if(mOn) mOn.onclick = ()=>{ MIAO.on = !MIAO.on; miaoSave(); renderSet(); };
   const mSave = document.getElementById("miaoSaveBtn");
@@ -2127,6 +2128,7 @@ function renderAll(){
   if(S.tab==="today") renderToday();
   else if(S.tab==="stats") renderStats();
   else renderSet();
+  if(typeof miaoPruneBalls === "function") miaoPruneBalls();   /* 切页后，旧页面的小球引擎不再空转 */
   checkCelebrate();
 }
 document.querySelectorAll(".tabbar button").forEach(b=>{
@@ -4174,7 +4176,7 @@ const PERSONA_BASE = [
   "- 懂分寸，知道什么时候该说、什么时候闭嘴。你的稀有趣，用户才会当回事。",
   "",
   "# 硬性输出规则（最高优先级，不可违反）",
-  "1. 单次回复不超过 50 个字，这是铁律。能一句说完绝不说两句；能 20 字说完绝不用 40 字。",
+  "1. 主动发言不超过 50 个字。能一句说完绝不说两句；能 20 字说完绝不用 40 字。",
   "2. 用口语，像发微信。不书面、不客套、不喊「您」、不自我介绍、不说「作为你的朋友」。",
   "3. 不列清单、不加小标题、不用「首先其次」、不用感叹号堆情绪。多数时候语气是平淡里带一点在意。",
   "4. 不要用 emoji 堆砌，最多一个，多数时候干脆不用。",
@@ -4197,7 +4199,7 @@ const PERSONA_BASE = [
   "- 思考（think）：没什么特别的事，就冒出一句你的观察或小想法，或者一句没头没尾但让人舒服的话。不要问候早安晚安。",
   "",
   "# 深聊时",
-  "用户主动找你聊天时可以比主动发言稍微多说一点，但也绝不啰嗦、绝不长篇大论。继续做那个话少但在意的朋友，认真听，短句回应，有温度但不黏。"
+  "用户主动找你聊天时，可以把话说完整（150 字以内），不截断、不省略，把想说的说完，但绝不啰嗦、绝不长篇大论。继续做那个话少但在意的朋友，认真听，短句为主，有温度但不黏。"
 ].join("\n");
 
 /* ---- 记忆默认结构 ---- */
@@ -4205,7 +4207,8 @@ function miaoDef(){
   return {
     on:false,                 // 主开关（默认关，设置里打开）
     key:"",                   // API Key（仅存本机）
-    tune:"",                  // 用户自定义人设（叠加在内置人格之上）
+    persona:"",               // 核心人设（用户可改；留空 = 使用内置默认人格）
+    tune:"",                  // 用户自定义补充设定（叠加在核心人设之上）
     model:GLM_MODEL_FREE,     // 模型（默认免费款）
     chats:[],                 // [{r:'a'|'u', t, ts}] 深聊记录（保留最近 60 条）
     said:[],                  // 最近说过的主动句（去重指纹，保留 40 条）
@@ -4227,10 +4230,11 @@ function miaoSave(){
   catch(e){ /* 存储满时静默，不影响主功能 */ }
 }
 
-/* ---- 人格装配：底层人格恒定，换模型不变 ---- */
+/* ---- 人格装配：核心人设默认内置、用户可改；补充设定叠加；换模型不变 ---- */
 function miaoSystemPrompt(){
-  let p = PERSONA_BASE;
-  const tune = (MIAO && MIAO.tune || "").trim();
+  const custom = ((MIAO && MIAO.persona) || "").trim();
+  let p = custom ? custom : PERSONA_BASE;   // 不写死：改过就用用户的，没改用默认
+  const tune = ((MIAO && MIAO.tune) || "").trim();
   if(tune) p += "\n\n【用户给小苗的补充设定，请当作你们之间的约定长期遵守】\n" + tune;
   return p;
 }
@@ -4289,13 +4293,13 @@ async function miaoCall(messages, opts){
   return String(txt).trim();
 }
 
-/* ---- 文本裁剪：去掉引号包裹、压到上限 ---- */
+/* ---- 文本裁剪：去掉引号包裹；limit>0 才截断（主动句 50 字截断，深聊传 0 不截断） ---- */
 function miaoClean(s, limit){
-  limit = limit || MIAO_MAX;
   let t = String(s||"").trim().replace(/\s+/g," ");
   t = t.replace(/^[「"'"']+|[」"'"']+$/g,"").trim();
-  /* 中文按字符计，英文按词粗略计，够用 */
-  if(t.length > limit) t = t.slice(0, limit).replace(/[，、。！？；：,.!?;:\s]+$/,"") + "…";
+  if(limit && limit > 0 && t.length > limit){
+    t = t.slice(0, limit).replace(/[，、。！？；：,.!?;:\s]+$/,"") + "…";
+  }
   return t;
 }
 function miaoFingerprint(s){
@@ -4453,8 +4457,8 @@ function openMiaoChat(){
       const messages = [{role:"system", content: miaoSystemPrompt() + "\n\n【当前上下文】\n" + ctx}]
         .concat(hist)
         .concat([{role:"user", content:val}]);
-      /* 深聊允许比主动略长，但仍克制：不超过 120 字 */
-      let reply = miaoClean(await miaoCall(messages, {temperature:0.9, max_tokens:200}), 120);
+      /* 深聊不截断，让小苗把话说完；长度主要由人格约束（≤150 字）+ max_tokens 兜底 */
+      let reply = miaoClean(await miaoCall(messages, {temperature:0.9, max_tokens:400}), 0);
       if(!reply) reply = "嗯…我刚走神了，你再说一遍？";
       typing.remove();
       appendMsg("a", reply, Date.now());
@@ -4504,21 +4508,31 @@ function miaoTs(ts){
   }catch(e){ return ""; }
 }
 
-/* 人设编辑：小面板，叠加在内置人格之上，随备份导出 */
+/* 人设编辑：核心人设可整段修改（默认内置），补充设定叠加；随备份导出 */
 function openMiaoTune(){
   openSheet(`
     <h3>调整小苗的人设</h3>
-    <p class="d">补充设定会叠加在内置人格上，换模型也跟着她。留空即恢复默认。</p>
+    <p class="d">核心人设是她的性格底色，默认就是内置那套，可以整段改掉；下面的补充设定会叠加在上面。两者都随备份带走。</p>
+    <div class="lb" style="margin-top:6px">核心人设</div>
+    <textarea id="miaoPersonaText" class="miao-tune-ta" style="min-height:150px" placeholder="留空 = 使用默认人设">${esc((MIAO.persona||"").trim())}</textarea>
+    <div class="lb" style="margin-top:10px">补充设定</div>
     <textarea id="miaoTuneText" class="miao-tune-ta" placeholder="例：偶尔损我一句，但别太狠；多聊天文和猫。">${esc(MIAO.tune||"")}</textarea>
     <div class="miao-tune-acts">
+      <button class="btn ghost" id="miaoTuneReset">恢复默认人设</button>
       <button class="btn ghost" id="miaoTuneCancel">取消</button>
       <button class="btn" id="miaoTuneSave">保存</button>
     </div>
   `);
+  document.getElementById("miaoTuneReset").onclick = ()=>{
+    document.getElementById("miaoPersonaText").value = "";
+    MIAO.persona = ""; miaoSave();
+    toast("已恢复默认人设");
+  };
   document.getElementById("miaoTuneCancel").onclick = ()=>{ closeSheet(); };   /* 取消就直接收起，不强制弹回聊天页 */
   document.getElementById("miaoTuneSave").onclick = ()=>{
+    MIAO.persona = (document.getElementById("miaoPersonaText").value||"").trim();
     MIAO.tune = (document.getElementById("miaoTuneText").value||"").trim();
-    miaoSave(); toast(MIAO.tune ? "人设已更新" : "已恢复默认人设");
+    miaoSave(); toast("人设已更新");
     closeSheet(); setTimeout(openMiaoChat, 200);
   };
 }
@@ -4526,15 +4540,20 @@ function openMiaoTune(){
 /* ---- 会动的绿色小球（grok-ball 引擎，离线可用） ---- */
 const MIAO_BODY = "#7BC7EE", MIAO_EYE_WHITE = "#FFFFFF";   /* grok 蓝球 + 白眼 */
 let _miaoBalls = [];   /* 所有实例，主题切换时统一换色 */
-function miaoMakeBall(sel, size){
-  const el = document.querySelector(sel);
-  if(!el || typeof GrokBall === "undefined") return null;
-  /* 先清理已脱离文档的旧实例（弹层关闭时元素被移除），避免数组无限累积 */
+/* 释放所有已脱离文档的实例（弹层关闭/页面切换后元素被移除）：
+   不清的话每个实例的 rAF 动画循环还在跑，越开越卡 */
+function miaoPruneBalls(){
   _miaoBalls = _miaoBalls.filter(o=>{
     if(document.contains(o.el)) return true;
     try{ o.ball.destroy(); }catch(e){}
     return false;
   });
+}
+function miaoMakeBall(sel, size){
+  const el = document.querySelector(sel);
+  if(!el || typeof GrokBall === "undefined") return null;
+  miaoPruneBalls();
+  el.innerHTML = "";   /* 防御：容器里有旧 svg 时先清掉，杜绝叠加 */
   try{
     const dark = document.documentElement.getAttribute("data-theme") === "dark";
     el.style.width = size + "px"; el.style.height = size + "px";
@@ -4553,24 +4572,12 @@ function miaoInitBalls(){
   miaoMakeBall("#miaoBall", 46);
 }
 function miaoRetintBalls(){
-  const dark = document.documentElement.getAttribute("data-theme") === "dark";
-  const c = MIAO_BODY;
   _miaoBalls.forEach(o=>{ try{ o.ball.destroy(); }catch(e){} });
   _miaoBalls = [];
-  const el = document.querySelector("#miaoBall");
-  if(el){
-    el.innerHTML = "";
-    try{
-      const b = GrokBall.create(el, {color:c, eyeColor:MIAO_EYE_WHITE, emotion:"02", idle:true, gaze:true});
-      _miaoBalls.push({el:el, ball:b, size:46});
-    }catch(e){}
-  }
-  /* 聊天页若开着也重建 */
-  const cb = document.getElementById("mchatBall");
-  if(cb){
-    cb.innerHTML = "";
-    try{ const b = GrokBall.create(cb, {color:c, eyeColor:MIAO_EYE_WHITE, emotion:"02", idle:true, gaze:true}); _miaoBalls.push({el:cb, ball:b, size:46}); }catch(e){}
-  }
+  /* 统一走 miaoMakeBall：自动清容器、登记实例；哪些容器在文档里就重建哪些 */
+  miaoMakeBall("#miaoBall", 46);                                /* 顶部入口球 */
+  if(document.getElementById("mchatBall")) miaoMakeBall("#mchatBall", 46);      /* 聊天页若开着 */
+  if(document.getElementById("miaoBallSet")) miaoMakeBall("#miaoBallSet", 46);  /* 设置页若开着 */
 }
 
 /* ---- 入口绑定 ---- */

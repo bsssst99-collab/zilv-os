@@ -196,14 +196,25 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                int top = insets.getSystemWindowInsetTop();
-                int bottom = insets.getSystemWindowInsetBottom();
-                // Android 11 以下：systemWindowInsetBottom 会把软键盘高度也算进去（API 30 才拆分 ime()）。
-                // 键盘由 Manifest 的 adjustResize 处理，这里跳过「键盘帧」沿用上次导航栏高度，
-                // 否则键盘弹出时 --sab 被撑大 → tab 被顶起、留白（老 bug 在老机型复发）。
-                if (Build.VERSION.SDK_INT < 30 && bottom > getResources().getDisplayMetrics().heightPixels * 0.25) {
-                    if (lastBottom >= 0) pushInsets(top, lastBottom, false);
-                    return insets;
+                int top, bottom;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    // 关键：getSystemWindowInsetBottom() 在 Android 11+ 同样会把软键盘算进去
+                    //（systemWindowInsets = 系统栏 ∪ 刘海 ∪ IME）。键盘由 Manifest 的 adjustResize
+                    // 处理，这里只取系统栏+刘海，明确排除 IME，否则键盘弹出时 --sab 被撑大 →
+                    // tab 被顶起、与键盘之间留出空白、且随 insets 重复派发不断上漂。
+                    android.graphics.Insets sys = insets.getInsets(
+                            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                    top = sys.top;
+                    bottom = sys.bottom;
+                } else {
+                    top = insets.getSystemWindowInsetTop();
+                    bottom = insets.getSystemWindowInsetBottom();
+                    // Android 11 以下拿不到 ime() 拆分：键盘帧（bottom 超过屏幕 25%）跳过，
+                    // 沿用上一次的导航栏高度
+                    if (bottom > getResources().getDisplayMetrics().heightPixels * 0.25) {
+                        if (lastBottom >= 0) pushInsets(top, lastBottom, false);
+                        return insets;
+                    }
                 }
                 pushInsets(top, bottom, false);
                 return insets;
