@@ -69,9 +69,9 @@ try{
   --shadow-press:0 4px 12px -6px rgba(80,95,140,.20),0 0 0 1px rgba(255,255,255,.60);
   --hand:"PingFang SC","Hiragino Sans GB","HarmonyOS Sans SC","MiSans","Microsoft YaHei","Noto Sans CJK SC",-apple-system,sans-serif;
   --ease:cubic-bezier(.22,1,.36,1);
-  --sat:0px; --sab:0px;
+  --sat:0px; --sab:0px; --kbd:0px;
   --safeT:max(env(safe-area-inset-top,0px),var(--sat));
-  --safeB:max(env(safe-area-inset-bottom,0px),var(--sab));
+  --safeB:max(env(safe-area-inset-bottom,0px),var(--sab),var(--kbd));
 }
 [data-theme="dark"]{
   /* ---- 夜间：暮色深空 ---- */
@@ -362,6 +362,10 @@ body.fit #main>.routined{margin-top:12px}
   padding:8px 18px calc(20px + var(--safeB));animation:up .26s var(--ease);max-width:520px;margin:0 auto}
 @keyframes up{from{transform:translateY(26px);opacity:.5}to{transform:none;opacity:1}}
 .grab{width:38px;height:4px;border-radius:4px;background:var(--track);margin:6px auto 12px}
+/* 聊天专用：固定高度 + flex 严格约束，历史消息在内部滚动，sheet 不整体上顶 */
+.sheet.chat-sheet{height:calc(88dvh - var(--safeT));max-height:none;display:flex;flex-direction:column;min-height:0;padding-bottom:calc(12px + var(--safeB))}
+.sheet.chat-sheet .mchat{flex:1;min-height:0;height:auto}
+.sheet.chat-sheet .mchat-body{flex:1 1 auto;min-height:0}
 .sheet h3{font-size:17px;font-weight:700;margin:0 0 3px;letter-spacing:-.01em}
 .sheet p.d{font-size:12.5px;color:var(--dim);margin:0 0 14px;line-height:1.5}
 /* 金句详情弹窗 */
@@ -509,13 +513,13 @@ textarea::placeholder{color:var(--dim2)}
 .miao-entry .mdot{position:absolute;top:0;right:0;width:9px;height:9px;border-radius:50%;
   background:var(--amber);box-shadow:0 0 8px var(--amber);opacity:0;transition:opacity .25s var(--ease);z-index:2}
 .miao-entry.hot .mdot{opacity:1}
-/* grok 球：纯浅绿主色 + 一圈柔和微发光（不糊眼睛） */
+/* grok 球：亮蓝渐变 + 白眼 + 柔和蓝光晕 */
 #miaoBall,#mchatBall{
-  filter:drop-shadow(0 1px 2px rgba(80,120,30,.14)) drop-shadow(0 0 5px rgba(160,205,80,.18));
-  -webkit-filter:drop-shadow(0 1px 2px rgba(80,120,30,.14)) drop-shadow(0 0 5px rgba(160,205,80,.18))}
+  filter:drop-shadow(0 2px 7px rgba(90,165,220,.28)) drop-shadow(0 0 3px rgba(255,255,255,.7));
+  -webkit-filter:drop-shadow(0 2px 7px rgba(90,165,220,.28)) drop-shadow(0 0 3px rgba(255,255,255,.7))}
 [data-theme="dark"] #miaoBall,[data-theme="dark"] #mchatBall{
-  filter:drop-shadow(0 0 4px rgba(255,255,255,.22)) drop-shadow(0 0 7px rgba(143,184,60,.20));
-  -webkit-filter:drop-shadow(0 0 4px rgba(255,255,255,.22)) drop-shadow(0 0 7px rgba(143,184,60,.20))}
+  filter:drop-shadow(0 2px 9px rgba(90,165,220,.32)) drop-shadow(0 0 4px rgba(255,255,255,.28));
+  -webkit-filter:drop-shadow(0 2px 9px rgba(90,165,220,.32)) drop-shadow(0 0 4px rgba(255,255,255,.28))}
 
 /* 胶囊气泡：从右上角的球往左呼出，右上小尾巴指向球 */
 .miao-bubble{position:fixed;top:calc(74px + var(--safeT));right:78px;z-index:62;
@@ -539,6 +543,13 @@ textarea::placeholder{color:var(--dim2)}
 .mchat{display:flex;flex-direction:column;height:100%;min-height:0}
 .mchat-hd{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--edge)}
 .mchat-hd .nm{font-weight:700;color:var(--tx);font-size:15px}
+.mchat-tune{margin-left:auto;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);
+  background:var(--card2);color:var(--dim);font-size:15px;font-family:inherit;cursor:pointer;flex:0 0 32px;
+  display:flex;align-items:center;justify-content:center;transition:transform .15s var(--ease)}
+.mchat-tune:active{transform:scale(.9)}
+.miao-tune-ta{width:100%;min-height:140px;margin:2px 0 12px;font-size:13px;line-height:1.65;resize:vertical}
+.miao-tune-acts{display:flex;gap:10px}
+.miao-tune-acts .btn{flex:1}
 .mchat-hd .sb{font-size:11px;color:var(--dim);margin-top:2px}
 .mchat-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 2px 6px;display:flex;flex-direction:column;gap:10px;min-height:120px}
 .mmsg{max-width:84%;padding:10px 13px;border-radius:18px;font-size:13px;line-height:1.65;word-break:break-word;white-space:pre-wrap}
@@ -610,7 +621,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.7.0";
+const APP_VERSION = "1.7.1";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -1142,6 +1153,7 @@ const modal = document.getElementById("modal");
 const sheet = document.getElementById("sheet");
 let _prevBodyOverflow = "", _prevBodyOB = "";
 function openSheet(html){
+  sheet.classList.remove("chat-sheet");   /* 每次打开重置专用布局 */
   sheet.innerHTML = '<div class="grab"></div>' + html;
   _prevBodyOverflow = document.body.style.overflow;
   _prevBodyOB = document.body.style.overscrollBehavior;
@@ -3001,9 +3013,10 @@ window.EMOTION_SEED = [
     function setBodyColor(color) {
       if (color === curBodyColor) return;
       curBodyColor = color;
-      stopA.setAttribute('stop-color', color);   /* 纯色浅绿主色，无渐变 */
+      /* grok 蓝球：中心亮蓝 → 边缘近白的柔和渐变 */
+      stopA.setAttribute('stop-color', shade(color, -0.16));
       stopB.setAttribute('stop-color', color);
-      stopC.setAttribute('stop-color', color);
+      stopC.setAttribute('stop-color', shade(color, 0.82));
       if (curSketch > 0.5) head.setAttribute('stroke', shade(color, -0.6));
     }
 
@@ -4150,6 +4163,7 @@ function miaoDef(){
   return {
     on:false,                 // 主开关（默认关，设置里打开）
     key:"",                   // API Key（仅存本机）
+    tune:"",                  // 用户自定义人设（叠加在内置人格之上）
     model:GLM_MODEL_FREE,     // 模型（默认免费款）
     chats:[],                 // [{r:'a'|'u', t, ts}] 深聊记录（保留最近 60 条）
     said:[],                  // 最近说过的主动句（去重指纹，保留 40 条）
@@ -4172,7 +4186,12 @@ function miaoSave(){
 }
 
 /* ---- 人格装配：底层人格恒定，换模型不变 ---- */
-function miaoSystemPrompt(){ return PERSONA_BASE; }
+function miaoSystemPrompt(){
+  let p = PERSONA_BASE;
+  const tune = (MIAO && MIAO.tune || "").trim();
+  if(tune) p += "\n\n【用户给小苗的补充设定，请当作你们之间的约定长期遵守】\n" + tune;
+  return p;
+}
 function miaoBuildContext(){
   /* 把近况压缩成一小段给模型，让它「看得出」用户的状态 */
   const lines = [];
@@ -4352,6 +4371,7 @@ function openMiaoChat(){
       <div class="mchat-hd">
         <span id="mchatBall" style="width:46px;height:46px;display:block;flex:0 0 46px"></span>
         <div class="nm">小苗</div>
+        <button class="mchat-tune" id="mchatTune" title="调整人设" aria-label="调整人设">✎</button>
       </div>
       <div class="mchat-body" id="mchatBody">
         ${msgs}
@@ -4362,8 +4382,9 @@ function openMiaoChat(){
       </div>
     </div>
   `);
+  if(sheet) sheet.classList.add("chat-sheet");   /* 固定高度，历史在内部滚 */
   const body = document.getElementById("mchatBody");
-  body.scrollTop = body.scrollHeight;
+  requestAnimationFrame(()=>{ body.scrollTop = body.scrollHeight; });
   miaoMakeBall("#mchatBall", 46);   /* 聊天页里的会动小球 */
   const inp = document.getElementById("mchatInput");
   const send = document.getElementById("mchatSend");
@@ -4399,7 +4420,7 @@ function openMiaoChat(){
       let msg = "连不上我（" + (err && err.message ? err.message : "网络") + "），晚点再说。";
       appendMsg("a", msg);
     }finally{
-      send.disabled = false; body.scrollTop = body.scrollHeight;
+      send.disabled = false; requestAnimationFrame(()=>{ body.scrollTop = body.scrollHeight; });
     }
   };
   function appendMsg(r, t){
@@ -4408,17 +4429,39 @@ function openMiaoChat(){
     const div = document.createElement("div");
     div.className = "mmsg " + (r==="u"?"u":"a");
     div.textContent = t;
-    body.appendChild(div); body.scrollTop = body.scrollHeight;
+    body.appendChild(div); requestAnimationFrame(()=>{ body.scrollTop = body.scrollHeight; });
   }
   send.onclick = doSend;
   inp.onkeydown = (e)=>{
     if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); doSend(); }
   };
   inp.addEventListener("input", ()=>{ inp.style.height="auto"; inp.style.height=Math.min(inp.scrollHeight,96)+"px"; });
+  /* 右上角：调整人设 */
+  const tuneBtn = document.getElementById("mchatTune");
+  if(tuneBtn) tuneBtn.onclick = openMiaoTune;
+}
+
+/* 人设编辑：小面板，叠加在内置人格之上，随备份导出 */
+function openMiaoTune(){
+  openSheet(`
+    <h3>调整小苗的人设</h3>
+    <p class="d">补充设定会叠加在内置人格上，换模型也跟着她。留空即恢复默认。</p>
+    <textarea id="miaoTuneText" class="miao-tune-ta" placeholder="例：偶尔损我一句，但别太狠；多聊天文和猫。">${esc(MIAO.tune||"")}</textarea>
+    <div class="miao-tune-acts">
+      <button class="btn ghost" id="miaoTuneCancel">取消</button>
+      <button class="btn" id="miaoTuneSave">保存</button>
+    </div>
+  `);
+  document.getElementById("miaoTuneCancel").onclick = ()=>{ closeSheet(); setTimeout(openMiaoChat, 200); };
+  document.getElementById("miaoTuneSave").onclick = ()=>{
+    MIAO.tune = (document.getElementById("miaoTuneText").value||"").trim();
+    miaoSave(); toast(MIAO.tune ? "人设已更新" : "已恢复默认人设");
+    closeSheet(); setTimeout(openMiaoChat, 200);
+  };
 }
 
 /* ---- 会动的绿色小球（grok-ball 引擎，离线可用） ---- */
-const MIAO_BODY = "#FFFFFF", MIAO_EYE_GREEN = "#7FB228";   /* 白球 + 绿眼 */
+const MIAO_BODY = "#7BC7EE", MIAO_EYE_WHITE = "#FFFFFF";   /* grok 蓝球 + 白眼 */
 let _miaoBalls = [];   /* 所有实例，主题切换时统一换色 */
 function miaoMakeBall(sel, size){
   const el = document.querySelector(sel);
@@ -4427,8 +4470,8 @@ function miaoMakeBall(sel, size){
     const dark = document.documentElement.getAttribute("data-theme") === "dark";
     el.style.width = size + "px"; el.style.height = size + "px";
     const b = GrokBall.create(el, {
-      color: "#FFFFFF",
-      eyeColor: MIAO_EYE_GREEN,
+      color: MIAO_BODY,
+      eyeColor: MIAO_EYE_WHITE,
       emotion: "02",          /* 待机放空 */
       idle: true,             /* 自动待机/眨眼/小动作 */
       gaze: true
@@ -4442,14 +4485,14 @@ function miaoInitBalls(){
 }
 function miaoRetintBalls(){
   const dark = document.documentElement.getAttribute("data-theme") === "dark";
-  const c = "#FFFFFF";
+  const c = MIAO_BODY;
   _miaoBalls.forEach(o=>{ try{ o.ball.destroy(); }catch(e){} });
   _miaoBalls = [];
   const el = document.querySelector("#miaoBall");
   if(el){
     el.innerHTML = "";
     try{
-      const b = GrokBall.create(el, {color:c, eyeColor:MIAO_EYE_GREEN, emotion:"02", idle:true, gaze:true});
+      const b = GrokBall.create(el, {color:c, eyeColor:MIAO_EYE_WHITE, emotion:"02", idle:true, gaze:true});
       _miaoBalls.push({el:el, ball:b, size:46});
     }catch(e){}
   }
@@ -4457,7 +4500,7 @@ function miaoRetintBalls(){
   const cb = document.getElementById("mchatBall");
   if(cb){
     cb.innerHTML = "";
-    try{ const b = GrokBall.create(cb, {color:c, eyeColor:MIAO_EYE_GREEN, emotion:"02", idle:true, gaze:true}); _miaoBalls.push({el:cb, ball:b, size:46}); }catch(e){}
+    try{ const b = GrokBall.create(cb, {color:c, eyeColor:MIAO_EYE_WHITE, emotion:"02", idle:true, gaze:true}); _miaoBalls.push({el:cb, ball:b, size:46}); }catch(e){}
   }
 }
 
