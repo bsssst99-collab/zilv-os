@@ -1,6 +1,6 @@
 {
-  "version": "1.6.12",
-  "versionCode": 36,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.6.12.apk",
-  "notes": "v1.6.12：微信读书金句改为按天展示——每天凌晨0点自动换一条，同一天内冷启动/切页不再重复刷新，手动换一条仍可用；清除双击刷新的无效残留。"
+  "version": "1.7.0",
+  "versionCode": 37,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.7.0.apk",
+  "notes": "v1.7.0：新增「小苗」AI 助手——会动的小球头像、主动关心/俏皮提醒/偶尔小思考，主动节奏随机 2~30 小时；话少精炼（主动≤50字）、人格内置、数据仅存本机。聊天与近况自动带给模型，日记原文全量读取。开启：设置→小苗→填 API Key→打开开关。"
 }
