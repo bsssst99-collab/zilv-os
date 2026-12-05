@@ -161,40 +161,20 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
-        setupKeyboardInset();
+        // 不再注入 --kbd：Manifest 已用 adjustResize，WebView 视口会自动缩到键盘上方，
+        // fixed 的 tabbar 自然贴键盘上沿。若再单独注入键盘高度并算进 --safeB，
+        // 同一高度被扣两次 → tab 顶起、留白、滑动时空白越来越大。
         web.loadUrl("file:///android_asset/index.html");
         applySystemBars(false);
 
         if (!hasCam() || !hasLoc()) requestPerms();
     }
 
-    /** 软键盘高度写入网页 --kbd：edge-to-edge 下 adjustResize 不一定重排 fixed 元素，
-     *  这里显式测量「可见高度 vs 根布局高度」差值作为键盘高，贴底元素据此上移，避免空白。 */
-    private int lastKbd = -1;
-    private void setupKeyboardInset() {
-        web.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
-            @Override public void onGlobalLayout() {
-                android.graphics.Rect r = new android.graphics.Rect();
-                web.getWindowVisibleDisplayFrame(r);
-                int screenH = web.getRootView().getHeight();
-                int visibleH = r.height();
-                int kbdPx = screenH - visibleH;
-                int kbd = kbdPx > screenH * 0.15 ? kbdPx : 0;   /* 超过 15% 视为键盘 */
-                if (kbd == lastKbd) return;
-                lastKbd = kbd;
-                float d = getResources().getDisplayMetrics().density;
-                final int kbdCss = Math.round(kbd / d);
-                web.post(new Runnable() {
-                    @Override public void run() {
-                        web.evaluateJavascript(
-                            "document.documentElement.style.setProperty('--kbd','" + kbdCss + "px')", null);
-                    }
-                });
-            }
-        });
-    }
-
     /* ===== 沉浸式：状态栏 / 导航栏透明，页面铺到刘海与小白条下方（主流 App 做法） ===== */
+    /* 软键盘完全交给 Manifest 的 adjustResize：视口自动缩到键盘上方，
+       fixed 的 tabbar / 聊天输入框自然贴键盘上沿，无空白、不随滑动漂移。
+       早期版本曾额外把键盘高度注入 --kbd 并计入 --safeB，导致同一高度被扣两次，
+       出现「tab 上移留白、越滑空白越大、聊天记录无法滚动」，已移除。 */
     private int lastTop = -1, lastBottom = -1;
 
     private void setupEdgeToEdge() {

@@ -1,6 +1,6 @@
 {
-  "version": "1.7.1",
-  "versionCode": 38,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.7.1.apk",
-  "notes": "v1.7.1：修复软键盘弹出后页面整体上滑、底部留白的 bug；修复聊天记录多了以后页面被顶到顶部卡住、无法输入的问题；小苗头像改为 grok 蓝色渐变球+白眼；聊天页右上角新增人设调整按钮。"
+  "version": "1.7.2",
+  "versionCode": 39,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.7.2.apk",
+  "notes": "v1.7.2：修复软键盘弹出后底部tab上移留白、越滑空白越大；修复小苗聊天页无法滚动、输入框离键盘太远；AI的API Key输入框改为明文并适配夜间模式；修复冷启动停在设置页时主内容空白；小苗主动发言存入聊天记录可回看；冷启动始终回到今日页。"
 }

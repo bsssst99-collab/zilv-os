@@ -69,9 +69,12 @@ try{
   --shadow-press:0 4px 12px -6px rgba(80,95,140,.20),0 0 0 1px rgba(255,255,255,.60);
   --hand:"PingFang SC","Hiragino Sans GB","HarmonyOS Sans SC","MiSans","Microsoft YaHei","Noto Sans CJK SC",-apple-system,sans-serif;
   --ease:cubic-bezier(.22,1,.36,1);
-  --sat:0px; --sab:0px; --kbd:0px;
+  --sat:0px; --sab:0px;
   --safeT:max(env(safe-area-inset-top,0px),var(--sat));
-  --safeB:max(env(safe-area-inset-bottom,0px),var(--sab),var(--kbd));
+  /* 注意：--safeB 只含系统导航栏，绝不含软键盘。键盘由安卓 adjustResize 单独处理：
+     键盘弹出时 WebView 视口自动缩小，fixed 的 tabbar 自然贴在键盘上沿。
+     若再把键盘高度算进 --safeB，就会把 tab 顶起两次、越滑空白越大。 */
+  --safeB:max(env(safe-area-inset-bottom,0px),var(--sab));
 }
 [data-theme="dark"]{
   /* ---- 夜间：暮色深空 ---- */
@@ -362,10 +365,11 @@ body.fit #main>.routined{margin-top:12px}
   padding:8px 18px calc(20px + var(--safeB));animation:up .26s var(--ease);max-width:520px;margin:0 auto}
 @keyframes up{from{transform:translateY(26px);opacity:.5}to{transform:none;opacity:1}}
 .grab{width:38px;height:4px;border-radius:4px;background:var(--track);margin:6px auto 12px}
-/* 聊天专用：固定高度 + flex 严格约束，历史消息在内部滚动，sheet 不整体上顶 */
-.sheet.chat-sheet{height:calc(88dvh - var(--safeT));max-height:none;display:flex;flex-direction:column;min-height:0;padding-bottom:calc(12px + var(--safeB))}
-.sheet.chat-sheet .mchat{flex:1;min-height:0;height:auto}
-.sheet.chat-sheet .mchat-body{flex:1 1 auto;min-height:0}
+/* 聊天专用：高度相对可视视口（adjustResize 下键盘弹出会自动收缩），历史消息内部滚动。
+   切勿用 dvh：Android WebView 里 dvh 不随键盘更新，会顶出大块空白、聊天记录无法滚。 */
+.sheet.chat-sheet{height:calc(100% - 22px);max-height:none;display:flex;flex-direction:column;min-height:0;padding-bottom:calc(8px + var(--safeB))}
+.sheet.chat-sheet .mchat{flex:1 1 auto;min-height:0;height:auto}
+.sheet.chat-sheet .mchat-body{flex:1 1 0;min-height:0;overflow-y:auto}
 .sheet h3{font-size:17px;font-weight:700;margin:0 0 3px;letter-spacing:-.01em}
 .sheet p.d{font-size:12.5px;color:var(--dim);margin:0 0 14px;line-height:1.5}
 /* 金句详情弹窗 */
@@ -571,8 +575,6 @@ textarea::placeholder{color:var(--dim2)}
   font-size:26px;background:var(--accSoft);border:1px solid var(--alphaLine)}
 .miao-hero .ht{font-weight:700;color:var(--tx);font-size:15px}
 .miao-hero .hs{font-size:11.5px;color:var(--dim);margin-top:4px;line-height:1.6}
-.miao-key{width:100%;margin-top:8px;font-size:12.5px;font-family:inherit}
-.miao-save{width:100%;margin-top:8px}
 
 </style>
 </head>
@@ -1912,11 +1914,12 @@ function renderSet(){
       <div><div class="lb">启用</div><div class="ds">关闭后她会完全安静</div></div>
       <div class="switch ${MIAO.on?"on":""}" id="miaoOn"><i></i></div>
     </div>
-    <div class="row" style="border-bottom:0;display:block">
-      <div class="lb">API Key</div>
-      <div class="ds">只需一个 Key，其余都在代码里</div>
-      <input type="password" class="miao-key" id="miaoKey" value="${esc(MIAO.key||"")}" placeholder="API Key" autocomplete="off">
-      <button class="btn ghost miao-save" id="miaoSaveBtn">保存</button>
+    <div class="row">
+      <div><div class="lb">API Key</div><div class="ds">只需一个 Key，其余都在代码里</div></div>
+    </div>
+    <div class="row" style="border-bottom:0">
+      <input type="text" id="miaoKey" value="${esc(MIAO.key||"")}" placeholder="API Key" style="flex:1;min-width:0">
+      <button class="btn ghost" id="miaoSaveBtn" style="flex:0 0 auto">保存</button>
     </div>
   </div>
 
@@ -2112,10 +2115,16 @@ document.querySelectorAll(".tabbar button").forEach(b=>{
 
 /* ===== 启动 ===== */
 S = load();
+S.tab = "today";              /* 冷启动始终回到今日页，不记住上次的 tab */
 save();                       /* 补齐旧版本缺失的默认字段 */
 document.getElementById("themeBtn").onclick = toggleTheme;
 applyTheme();
-setTimeout(renderAll, 0);     /* 延后一帧：等「小苗」模块定义好，避免停在设置页时访问未初始化的 MIAO */
+/* 首屏渲染必须等所有 script 块执行完（尤其第 4 块的小苗模块：let MIAO + MIAO=miaoLoad()）。
+   旧写法 setTimeout(renderAll,0) 会在 script 块之间抢先执行，若上次停在设置页，
+   renderSet 访问 MIAO 会抛 ReferenceError，导致主内容区整块空白、点一下 tab 才恢复。
+   load 事件在所有同步脚本执行完后触发，是最可靠的时机。 */
+if(document.readyState === "complete") renderAll();
+else window.addEventListener("load", renderAll, {once:true});
 syncRemindersNative();        /* 把打卡/就寝提醒同步到原生闹钟 */
 setTimeout(()=>{ if(window.NativeUI) checkUpdate(true); }, 1500);   /* 启动自动检查更新，发现新版弹窗 */
 document.getElementById("updGo").onclick = downloadUpdate;
@@ -4326,6 +4335,8 @@ async function miaoProactive(force){
     MIAO.said = (MIAO.said||[]).concat(fp).slice(-40);
     MIAO.lastSig = picked.type;
     miaoSetCooldown();
+    /* 主动消息也存进聊天记录：气泡 4 秒后消失，但点开头像进深聊仍能看到这条 */
+    MIAO.chats = (MIAO.chats||[]).concat([{r:"a", t:text, ts:Date.now()}]).slice(-60);
     miaoSave();
     showMiaoBubble(text);
   }catch(e){ /* 主动失败就安静，不打扰用户 */ }
