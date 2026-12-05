@@ -196,7 +196,16 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                pushInsets(insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetBottom(), false);
+                int top = insets.getSystemWindowInsetTop();
+                int bottom = insets.getSystemWindowInsetBottom();
+                // Android 11 以下：systemWindowInsetBottom 会把软键盘高度也算进去（API 30 才拆分 ime()）。
+                // 键盘由 Manifest 的 adjustResize 处理，这里跳过「键盘帧」沿用上次导航栏高度，
+                // 否则键盘弹出时 --sab 被撑大 → tab 被顶起、留白（老 bug 在老机型复发）。
+                if (Build.VERSION.SDK_INT < 30 && bottom > getResources().getDisplayMetrics().heightPixels * 0.25) {
+                    if (lastBottom >= 0) pushInsets(top, lastBottom, false);
+                    return insets;
+                }
+                pushInsets(top, bottom, false);
                 return insets;
             }
         });

@@ -365,11 +365,11 @@ body.fit #main>.routined{margin-top:12px}
   padding:8px 18px calc(20px + var(--safeB));animation:up .26s var(--ease);max-width:520px;margin:0 auto}
 @keyframes up{from{transform:translateY(26px);opacity:.5}to{transform:none;opacity:1}}
 .grab{width:38px;height:4px;border-radius:4px;background:var(--track);margin:6px auto 12px}
-/* 聊天专用：高度相对可视视口（adjustResize 下键盘弹出会自动收缩），历史消息内部滚动。
+/* 聊天专用：高度固定为屏幕的 2/3（内容再多也不往上顶），历史消息在内部滚动。
    切勿用 dvh：Android WebView 里 dvh 不随键盘更新，会顶出大块空白、聊天记录无法滚。 */
-.sheet.chat-sheet{height:calc(100% - 22px);max-height:none;display:flex;flex-direction:column;min-height:0;padding-bottom:calc(8px + var(--safeB))}
+.sheet.chat-sheet{height:66.6%;max-height:none;display:flex;flex-direction:column;min-height:0;padding-bottom:calc(8px + var(--safeB))}
 .sheet.chat-sheet .mchat{flex:1 1 auto;min-height:0;height:auto}
-.sheet.chat-sheet .mchat-body{flex:1 1 0;min-height:0;overflow-y:auto}
+.sheet.chat-sheet .mchat-body{flex:1 1 0;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .sheet h3{font-size:17px;font-weight:700;margin:0 0 3px;letter-spacing:-.01em}
 .sheet p.d{font-size:12.5px;color:var(--dim);margin:0 0 14px;line-height:1.5}
 /* 金句详情弹窗 */
@@ -551,12 +551,15 @@ textarea::placeholder{color:var(--dim2)}
   background:var(--card2);color:var(--dim);font-size:15px;font-family:inherit;cursor:pointer;flex:0 0 32px;
   display:flex;align-items:center;justify-content:center;transition:transform .15s var(--ease)}
 .mchat-tune:active{transform:scale(.9)}
+.mchat-close{margin-left:8px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);
+  background:transparent;color:var(--dim);font-size:15px;line-height:1;cursor:pointer}
 .miao-tune-ta{width:100%;min-height:140px;margin:2px 0 12px;font-size:13px;line-height:1.65;resize:vertical}
 .miao-tune-acts{display:flex;gap:10px}
 .miao-tune-acts .btn{flex:1}
 .mchat-hd .sb{font-size:11px;color:var(--dim);margin-top:2px}
 .mchat-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 2px 6px;display:flex;flex-direction:column;gap:10px;min-height:120px}
 .mmsg{max-width:84%;padding:10px 13px;border-radius:18px;font-size:13px;line-height:1.65;word-break:break-word;white-space:pre-wrap}
+.mmsg .mts{display:block;font-size:10px;opacity:.55;margin-top:3px;font-style:normal}
 .mmsg.a{align-self:flex-start;background:linear-gradient(135deg,rgba(180,212,90,.16),rgba(234,203,78,.12));
   border:1px solid rgba(180,212,90,.22);color:var(--tx);border-bottom-left-radius:6px}
 .mmsg.u{align-self:flex-end;background:var(--card2);border:1px solid var(--edge);color:var(--tx);border-bottom-right-radius:6px}
@@ -569,10 +572,9 @@ textarea::placeholder{color:var(--dim2)}
 .mtyping i:nth-child(2){animation-delay:.15s}.mtyping i:nth-child(3){animation-delay:.3s}
 @keyframes mtb{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 
-/* 设置页·小苗：沿用面板风格，静态头像，不放动画 */
+/* 设置页·小苗：沿用面板风格，放会动的小球（与聊天页同款） */
 .miao-hero{display:flex;align-items:center;gap:12px;padding:2px 0 8px}
-.miao-hero .big{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font-size:26px;background:var(--accSoft);border:1px solid var(--alphaLine)}
+.miao-hero .big{width:46px;height:46px;flex:0 0 46px;display:block}
 .miao-hero .ht{font-weight:700;color:var(--tx);font-size:15px}
 .miao-hero .hs{font-size:11.5px;color:var(--dim);margin-top:4px;line-height:1.6}
 
@@ -623,7 +625,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.7.1";
+const APP_VERSION = "1.7.3";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -1179,10 +1181,17 @@ function closeSheet(){
   }, 180);
 }
 modal.addEventListener("click", e=>{ if(e.target === modal) closeSheet(); });
-/* 子页面打开时禁止上下滑动/弹性效果，仅点空白收起；表单控件内的触摸不受影响 */
+/* 子页面打开时禁止上下滑动/弹性效果，仅点空白收起；表单控件内的触摸不受影响；
+   弹层内部的滚动容器（如聊天记录 .mchat-body）放行，否则记录多了完全滚不动 */
 modal.addEventListener("touchmove", e=>{
   const t = e.target;
   if(t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.tagName === "SELECT")) return;
+  let n = t;
+  while(n && n !== modal){
+    const oy = getComputedStyle(n).overflowY;
+    if(oy === "auto" || oy === "scroll") return;   /* 命中内部滚动区，让它正常滚 */
+    n = n.parentElement;
+  }
   e.preventDefault();
 }, {passive:false});
 window.closeSheet = closeSheet;
@@ -1605,8 +1614,10 @@ function openReadOnlyView(id, k){
     <div class="rvbox">${body}</div>
     <button class="btn line wide" onclick="closeSheet()">关闭</button>`);
 }
-function moodEmoji(s){ return ["","😀","😊","😐","😟","😢"][s] || "🫧"; }
-function moodScoreName(s){ return ["","很开心","开心","平静","担心","难过"][s] || ""; }
+/* 与打卡卡 MOOD_TXT（丧/平静/开心/愤怒/烦恼）严格对齐：score 从 1 起，数组按 score-1 取，
+   弹窗显示不再与实际所选矛盾 */
+function moodEmoji(s){ return ["","😞","😐","😊","😠","😖"][s] || "🫧"; }
+function moodScoreName(s){ return MOOD_TXT[s-1] || ""; }
 
 /* ===== 渲染：记录 ===== */
 let calYM = { y: new Date().getFullYear(), m: new Date().getMonth() };
@@ -1729,50 +1740,56 @@ async function checkUpdate(silent){
   if(compareVer(j.version, APP_VERSION) > 0){ showUpdModal(j); }
   else if(!silent){ toast("当前已是最新版本 v" + APP_VERSION); }
 }
-/* 弹窗内下载：XHR 实时进度 → base64 交给原生校验安装；无原生桥时退回浏览器下载 */
+/* 弹窗内下载：XHR 实时进度 → base64 交给原生校验安装；无原生桥时退回浏览器下载。
+   CDN（jsDelivr）失败自动换 raw 源重试，避免发版初期 CDN 缓存未同步导致 404 */
 function downloadUpdate(){
   if(_updBusy || !_updMeta || !_updMeta.apkUrl) return;
   const go = document.getElementById("updGo");
-  const fallback = ()=>{
+  const urls = [_updMeta.apkUrl, _updMeta.apkUrlRaw].filter(Boolean);
+  const giveUp = ()=>{
     _updBusy = false; go.disabled = false; go.textContent = "重试更新";
     toast("改用浏览器下载安装包");
-    try{ window.location.href = _updMeta.apkUrl; }catch(e){}
+    try{ window.location.href = urls[0]; }catch(e){}
   };
-  if(!window.NativeUI || typeof NativeUI.saveAndInstallApk !== "function"){ fallback(); return; }
+  const fallback = (i)=>{ if(i + 1 < urls.length){ tryUrl(i + 1); } else { giveUp(); } };
+  if(!window.NativeUI || typeof NativeUI.saveAndInstallApk !== "function"){ giveUp(); return; }
   _updBusy = true; go.disabled = true;
   document.getElementById("updProgWrap").style.display = "flex";
   document.getElementById("updBar").style.width = "0%";
   document.getElementById("updPct").textContent = "0%";
-  try{
-    const x = new XMLHttpRequest();
-    x.open("GET", _updMeta.apkUrl + "?t=" + Date.now(), true);
-    x.responseType = "blob";
-    x.onprogress = e => {
-      if(e.lengthComputable){
-        const p = Math.min(100, Math.round(e.loaded / e.total * 100));
-        document.getElementById("updBar").style.width = p + "%";
-        document.getElementById("updPct").textContent = p + "%";
-        go.textContent = "下载中 " + p + "%";
-      }
-    };
-    x.onerror = () => { fallback(); };
-    x.onload = () => {
-      if(x.status !== 200 || !x.response){ fallback(); return; }
-      document.getElementById("updBar").style.width = "100%";
-      document.getElementById("updPct").textContent = "100%";
-      go.textContent = "正在安装…";
-      const r = new FileReader();
-      r.onload = () => {
-        try{
-          NativeUI.saveAndInstallApk(String(r.result).split(",")[1] || "");
-          setTimeout(closeUpdModal, 600);
-        }catch(e){ fallback(); }
+  function tryUrl(i){
+    try{
+      const x = new XMLHttpRequest();
+      x.open("GET", urls[i] + "?t=" + Date.now(), true);
+      x.responseType = "blob";
+      x.onprogress = e => {
+        if(e.lengthComputable){
+          const p = Math.min(100, Math.round(e.loaded / e.total * 100));
+          document.getElementById("updBar").style.width = p + "%";
+          document.getElementById("updPct").textContent = p + "%";
+          go.textContent = "下载中 " + p + "%";
+        }
       };
-      r.onerror = () => { _updBusy = false; go.disabled = false; go.textContent = "重试更新"; toast("安装包处理失败"); };
-      r.readAsDataURL(x.response);
-    };
-    x.send();
-  }catch(e){ fallback(); }
+      x.onerror = () => { fallback(i); };
+      x.onload = () => {
+        if(x.status !== 200 || !x.response){ fallback(i); return; }
+        document.getElementById("updBar").style.width = "100%";
+        document.getElementById("updPct").textContent = "100%";
+        go.textContent = "正在安装…";
+        const r = new FileReader();
+        r.onload = () => {
+          try{
+            NativeUI.saveAndInstallApk(String(r.result).split(",")[1] || "");
+            setTimeout(closeUpdModal, 600);
+          }catch(e){ fallback(i); }
+        };
+        r.onerror = () => { _updBusy = false; go.disabled = false; go.textContent = "重试更新"; toast("安装包处理失败"); };
+        r.readAsDataURL(x.response);
+      };
+      x.send();
+    }catch(e){ fallback(i); }
+  }
+  tryUrl(0);
 }
 /* ===== 全勤烟花：四项全部点亮时，屏幕中间放 1 秒烟花 + 奖励音效（每天只放一次） ===== */
 function celebrate(){
@@ -1820,6 +1837,8 @@ function celebrate(){
       g.gain.exponentialRampToValueAtTime(0.001, t1 + 0.5);
       o.connect(g); g.connect(ac.destination); o.start(t1); o.stop(t1 + 0.55);
     });
+    /* 播完即释放，避免多次燃放后 AudioContext 累积被系统限流 */
+    setTimeout(()=>{ try{ ac.close(); }catch(e){} }, 900);
   }catch(e){}
 }
 /* 四项点亮规则与记录页一致：早起按时、出门(定位≥半径或实拍)、运动有记录、心情有表情且有文字 */
@@ -1904,7 +1923,7 @@ function renderSet(){
   <div class="panel">
     <div class="panel-h">小苗</div>
     <div class="miao-hero">
-      <div class="big">🌱</div>
+      <div class="big" id="miaoBall"></div>
       <div>
         <div class="ht">小苗</div>
         <div class="hs">住在你手机里的朋友。话少，偶尔冒出一句——<br>提醒打卡、关心你，或只是有点小想法。</div>
@@ -2024,6 +2043,7 @@ function renderSet(){
     renderAll();
   };
   /* ---- 小苗面板 ---- */
+  if(typeof miaoMakeBall === "function") miaoMakeBall("#miaoBall", 46);   /* 设置页头像换成动画球 */
   const mOn = document.getElementById("miaoOn");
   if(mOn) mOn.onclick = ()=>{ MIAO.on = !MIAO.on; miaoSave(); renderSet(); };
   const mSave = document.getElementById("miaoSaveBtn");
@@ -2050,7 +2070,7 @@ function renderSet(){
 /* ===== 导出 / 导入 ===== */
 const jsonInput = document.getElementById("jsonInput");
 function exportData(){
-  const payload = {app:"selfdrive", version:1, exportedAt:new Date().toISOString(), settings:S.settings, days:S.days, taskSets:S.taskSets||{}, miao:(typeof MIAO!=="undefined"?MIAO:null)};
+  const payload = {app:"selfdrive", version:1, exportedAt:new Date().toISOString(), settings:S.settings, days:S.days, taskSets:S.taskSets||{}, flags:S.flags||{}, miao:(typeof MIAO!=="undefined"?MIAO:null)};
   const json = JSON.stringify(payload);
   // 优先走原生桥：直接写文件到手机存储（无需剪贴板，无需额外权限）
   if(window.NativeUI && typeof NativeUI.saveJsonFile === "function"){
@@ -2082,7 +2102,7 @@ jsonInput.addEventListener("change", e=>{
       if(!o || typeof o.days !== "object") throw new Error("bad");
       const cnt = Object.keys(o.days).length;
       if(!confirm("导入 " + cnt + " 天的记录，将覆盖当前数据。继续？")) return;
-      S = Object.assign(defState(), {days:o.days, taskSets:o.taskSets||{}},
+      S = Object.assign(defState(), {days:o.days, taskSets:o.taskSets||{}, flags:o.flags||{}},
             {settings:Object.assign(defState().settings, o.settings||{})});
       if(o.miao){ MIAO = Object.assign(miaoDef(), o.miao); miaoSave(); }
       S.tab = "today";
@@ -2116,6 +2136,19 @@ document.querySelectorAll(".tabbar button").forEach(b=>{
 /* ===== 启动 ===== */
 S = load();
 S.tab = "today";              /* 冷启动始终回到今日页，不记住上次的 tab */
+/* 清理 90 天前的烟花标记，防止 flags 永久累积（导出时完整保留在备份里） */
+(function(){
+  try{
+    const cut = new Date(); cut.setDate(cut.getDate() - 90);
+    const cutK = cut.getFullYear() + "-" + pad(cut.getMonth()+1) + "-" + pad(cut.getDate());
+    let changed = false;
+    Object.keys(S.flags || {}).forEach(k=>{
+      const d = k.indexOf("cel_") === 0 ? k.slice(4) : "";
+      if(d && d < cutK){ delete S.flags[k]; changed = true; }
+    });
+    if(changed) save();
+  }catch(e){}
+})();
 save();                       /* 补齐旧版本缺失的默认字段 */
 document.getElementById("themeBtn").onclick = toggleTheme;
 applyTheme();
@@ -4220,7 +4253,7 @@ function miaoBuildContext(){
     const md = S.days[dk] && S.days[dk].mood;
     if(md){
       const txt = (md.text||"").trim();
-      moods.push(dk + " 心情" + (md.score<=2 ? "低落" : md.score>=4 ? "烦躁" : "还行") + (txt ? "，写了：「" + txt + "」" : ""));
+      moods.push(dk + " 心情" + (MOOD_TXT[md.score-1] || "未知") + (txt ? "，写了：「" + txt + "」" : ""));
     }
   }
   if(moods.length) lines.push("最近几天的心情日记：\n" + moods.join("\n"));
@@ -4283,15 +4316,15 @@ function miaoScanSignals(){
     const names = miss.map(id=>(TASKS.find(t=>t.id===id)||{}).nm||id);
     sigs.push({type:"nudge", weight:miss.length>=2?3:2, hint:"今天还有 " + names.join("、") + " 没打卡。用一句轻松俏皮的话提醒他，不要像催命。"});
   }
-  /* 2) 关心：近 3 天心情低落 / 今天心情很差 */
+  /* 2) 关心：近 3 天情绪不好（丧/愤怒/烦恼都算；「平静」不算，别误伤） */
   let low = 0, lowTxt = "";
   for(let i=0;i<=3;i++){
     const dk = key(addDays(new Date(), -i));
     const md = S.days[dk] && S.days[dk].mood;
-    if(md && md.score<=2){ low++; if(md.text && !lowTxt) lowTxt = String(md.text).trim(); }
+    if(md && (md.score===1 || md.score===4 || md.score===5)){ low++; if(md.text && !lowTxt) lowTxt = String(md.text).trim(); }
   }
   if(low >= 2){
-    sigs.push({type:"care", weight:4, hint:"他最近有 " + low + " 天心情低落" + (lowTxt?"（写过：「"+lowTxt+"」）":"") + "。轻轻陪一句或问候，不追问、不说教。"});
+    sigs.push({type:"care", weight:4, hint:"他最近有 " + low + " 天心情不太好" + (lowTxt?"（写过：「"+lowTxt+"」）":"") + "。轻轻陪一句或问候，不追问、不说教。"});
   }
   /* 3) 肯定：连续全勤里程碑 */
   const st = streak();
@@ -4375,7 +4408,7 @@ function openMiaoChat(){
   hideMiaoBubble();
   const msgs = (MIAO.chats||[]).slice(-60).map(m=>{
     const cls = m.r==="u" ? "u" : "a";
-    return `<div class="mmsg ${cls}">${esc(m.t)}</div>`;
+    return `<div class="mmsg ${cls}">${esc(m.t)}${m.ts ? `<i class="mts">${miaoTs(m.ts)}</i>` : ""}</div>`;
   }).join("");
   openSheet(`
     <div class="mchat">
@@ -4383,6 +4416,7 @@ function openMiaoChat(){
         <span id="mchatBall" style="width:46px;height:46px;display:block;flex:0 0 46px"></span>
         <div class="nm">小苗</div>
         <button class="mchat-tune" id="mchatTune" title="调整人设" aria-label="调整人设">✎</button>
+        <button class="mchat-close" id="mchatClose" title="关闭" aria-label="关闭">✕</button>
       </div>
       <div class="mchat-body" id="mchatBody">
         ${msgs}
@@ -4404,7 +4438,7 @@ function openMiaoChat(){
     if(!val) return;
     if(!MIAO.on || !MIAO.key){ toast("请先在设置里启用小苗并填写 GLM Key"); return; }
     inp.value = "";
-    appendMsg("u", val);
+    appendMsg("u", val, Date.now());
     MIAO.chats = (MIAO.chats||[]).concat([{r:"u", t:val, ts:Date.now()}]).slice(-60);
     miaoSave();
     /* 打字中 */
@@ -4423,23 +4457,24 @@ function openMiaoChat(){
       let reply = miaoClean(await miaoCall(messages, {temperature:0.9, max_tokens:200}), 120);
       if(!reply) reply = "嗯…我刚走神了，你再说一遍？";
       typing.remove();
-      appendMsg("a", reply);
+      appendMsg("a", reply, Date.now());
       MIAO.chats = (MIAO.chats||[]).concat([{r:"a", t:reply, ts:Date.now()}]).slice(-60);
       miaoSave();
     }catch(err){
       typing.remove();
       let msg = "连不上我（" + (err && err.message ? err.message : "网络") + "），晚点再说。";
-      appendMsg("a", msg);
+      appendMsg("a", msg, Date.now());
     }finally{
       send.disabled = false; requestAnimationFrame(()=>{ body.scrollTop = body.scrollHeight; });
     }
   };
-  function appendMsg(r, t){
+  function appendMsg(r, t, ts){
     const tipEl = body.querySelector(".mchat-tip");
     if(tipEl) tipEl.remove();
     const div = document.createElement("div");
     div.className = "mmsg " + (r==="u"?"u":"a");
     div.textContent = t;
+    if(ts){ const i = document.createElement("i"); i.className = "mts"; i.textContent = miaoTs(ts); div.appendChild(i); }
     body.appendChild(div); requestAnimationFrame(()=>{ body.scrollTop = body.scrollHeight; });
   }
   send.onclick = doSend;
@@ -4447,9 +4482,26 @@ function openMiaoChat(){
     if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); doSend(); }
   };
   inp.addEventListener("input", ()=>{ inp.style.height="auto"; inp.style.height=Math.min(inp.scrollHeight,96)+"px"; });
-  /* 右上角：调整人设 */
+  /* 右上角：调整人设 / 关闭 */
   const tuneBtn = document.getElementById("mchatTune");
   if(tuneBtn) tuneBtn.onclick = openMiaoTune;
+  const closeBtn = document.getElementById("mchatClose");
+  if(closeBtn) closeBtn.onclick = closeSheet;
+}
+
+/* 消息时间：今天只显示 时:分，昨天加前缀，更早显示 月/日 */
+function miaoTs(ts){
+  if(!ts) return "";
+  try{
+    const d = new Date(ts), n = new Date();
+    const pad = x => (x < 10 ? "0" : "") + x;
+    const hm = pad(d.getHours()) + ":" + pad(d.getMinutes());
+    const dayKey = x => x.getFullYear() + "-" + pad(x.getMonth()+1) + "-" + pad(x.getDate());
+    const diff = Math.round((new Date(dayKey(n)) - new Date(dayKey(d))) / 86400000);
+    if(diff === 0) return hm;
+    if(diff === 1) return "昨天 " + hm;
+    return (d.getMonth()+1) + "月" + d.getDate() + "日 " + hm;
+  }catch(e){ return ""; }
 }
 
 /* 人设编辑：小面板，叠加在内置人格之上，随备份导出 */
@@ -4463,7 +4515,7 @@ function openMiaoTune(){
       <button class="btn" id="miaoTuneSave">保存</button>
     </div>
   `);
-  document.getElementById("miaoTuneCancel").onclick = ()=>{ closeSheet(); setTimeout(openMiaoChat, 200); };
+  document.getElementById("miaoTuneCancel").onclick = ()=>{ closeSheet(); };   /* 取消就直接收起，不强制弹回聊天页 */
   document.getElementById("miaoTuneSave").onclick = ()=>{
     MIAO.tune = (document.getElementById("miaoTuneText").value||"").trim();
     miaoSave(); toast(MIAO.tune ? "人设已更新" : "已恢复默认人设");
@@ -4477,6 +4529,12 @@ let _miaoBalls = [];   /* 所有实例，主题切换时统一换色 */
 function miaoMakeBall(sel, size){
   const el = document.querySelector(sel);
   if(!el || typeof GrokBall === "undefined") return null;
+  /* 先清理已脱离文档的旧实例（弹层关闭时元素被移除），避免数组无限累积 */
+  _miaoBalls = _miaoBalls.filter(o=>{
+    if(document.contains(o.el)) return true;
+    try{ o.ball.destroy(); }catch(e){}
+    return false;
+  });
   try{
     const dark = document.documentElement.getAttribute("data-theme") === "dark";
     el.style.width = size + "px"; el.style.height = size + "px";
@@ -4541,8 +4599,6 @@ MIAO = miaoLoad();
 setTimeout(()=>{ miaoProactive(false); }, 2600);
 /* 每 30 分钟再看看有没有话想说 */
 setInterval(()=>{ miaoProactive(false); }, 30*60*1000);
-
-window.miaoProactive = miaoProactive;  /* 便于手动测试 */
 </script>
 <script>
 /* ===== 日间柔光斑：慢速纯随机游走 =====
