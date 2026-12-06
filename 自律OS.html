@@ -305,15 +305,30 @@ body.fit #main>*{margin:0}
 .calcell.future .dot{background:var(--dotF)}
 .calcell.blank{visibility:hidden}
 .emo{display:inline-block;object-fit:contain;vertical-align:-2px}
-.moodrow{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:4px}
+.moodrow{display:flex;gap:7px;margin-top:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 2px 6px}
+.moodrow::-webkit-scrollbar{display:none}
 .mbtn{background:var(--card2);border:1px solid transparent;border-radius:12px;padding:8px 2px 6px;
   display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;font-family:inherit;
-  transition:transform .15s var(--ease)}
+  flex:0 0 60px;min-width:60px;transition:transform .15s var(--ease)}
 .mbtn:active{transform:scale(.95)}
-.mbtn img{width:36px;height:36px}
-.mbtn span{font-size:10.5px;color:var(--dim)}
+.mbtn img{width:36px;height:36px;object-fit:contain}   /* 自定义表情本身即透底 PNG，不再套圆形裁剪 */
+.mbtn span{font-size:10.5px;color:var(--dim);max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mbtn.sel{border-color:var(--alphaLine);background:var(--accSoft)}
 .mbtn.sel span{color:var(--acc);font-weight:600}
+/* 自定义表情“+”按钮：白色圆形 + 加号 */
+.mbtn.add .circle{width:36px;height:36px;border-radius:50%;background:var(--card);border:1.5px dashed var(--alphaLine);
+  display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:300;color:var(--acc);line-height:1}
+.mbtn.add.sel .circle{border-style:solid;background:var(--accSoft)}
+/* 自定义表情长按弹出删除气泡 */
+/* 删除气泡用 fixed 定位，避免被横向滚动容器的 overflow:hidden 裁切 */
+.delpop{position:fixed;left:0;top:0;transform:translateX(-50%) translateY(-100%);
+  display:none;align-items:center;gap:3px;padding:6px 9px;border-radius:9px;
+  background:#f65150;color:#fff;font-size:11px;font-weight:600;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);z-index:60;cursor:pointer}
+.delpop.show{display:flex;animation:popin .16s var(--ease)}
+.delpop::after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);
+  border:5px solid transparent;border-top-color:#f65150}
+@keyframes popin{from{opacity:0}to{opacity:1}}
 
 /* ===== 单日详情 四格 ===== */
 .daygrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px}
@@ -578,6 +593,80 @@ textarea::placeholder{color:var(--dim2)}
 .miao-hero .ht{font-weight:700;color:var(--tx);font-size:15px}
 .miao-hero .hs{font-size:11.5px;color:var(--dim);margin-top:4px;line-height:1.6}
 
+/* ===== 手绘心情表情 · 全屏画板（Suki 风格）===== */
+.drawboard{position:fixed;inset:0;z-index:80;display:none;flex-direction:column;
+  background:#FBF7F2;color:#2E2A26}
+[data-theme="dark"] .drawboard{background:#12161F;color:#E8EDF6}
+.drawboard.show{display:flex}
+.db-top{display:flex;align-items:center;justify-content:space-between;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 12px;flex:0 0 auto}
+.db-back,.db-done{border:0;background:transparent;font-family:inherit;cursor:pointer}
+.db-back{font-size:34px;line-height:1;width:44px;text-align:left;color:#2E2A26}
+[data-theme="dark"] .db-back{color:#E8EDF6}
+.db-title{font-size:16px;font-weight:600;letter-spacing:.5px}
+.db-done{background:linear-gradient(120deg,#E7C36A,#DDB04C);color:#4A3410;font-weight:700;
+  font-size:14px;padding:9px 22px;border-radius:22px;box-shadow:0 3px 10px rgba(190,150,50,.28)}
+.db-stage{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px 18px}
+/* 画布本身完全透明：只有虚线边框提示范围，不会导出到图片 */
+.db-paper{position:relative;width:min(84vw,360px);aspect-ratio:1;background:transparent;
+  border:1.5px dashed rgba(150,140,125,.45);border-radius:16px;overflow:hidden}
+[data-theme="dark"] .db-paper{border-color:rgba(148,163,196,.35)}
+.db-paper canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#dbBase{pointer-events:none}   /* 底色层只负责显示，笔迹/橡皮只落在上层 */
+.db-tools{flex:0 0 auto;background:#FFFDF9;border-radius:20px 20px 0 0;padding:14px 18px calc(env(safe-area-inset-bottom,0px) + 16px);
+  box-shadow:0 -6px 24px rgba(80,70,50,.10)}
+[data-theme="dark"] .db-tools{background:#1B2130;box-shadow:0 -6px 24px rgba(0,0,0,.35)}
+.db-toolrow{display:flex;align-items:center;justify-content:space-between}
+.db-tool-top{margin-bottom:14px}
+.db-modes{display:flex;gap:4px;background:#F2EEE7;border-radius:12px;padding:4px}
+[data-theme="dark"] .db-modes{background:#111724}
+.db-mode{width:40px;height:34px;border:0;border-radius:9px;background:transparent;font-size:18px;cursor:pointer;color:#8B8377;
+  display:flex;align-items:center;justify-content:center;padding:0}
+.db-mode svg{width:22px;height:22px;display:block}
+.db-mode-sep{width:1px;height:20px;background:rgba(150,140,125,.35);flex:0 0 1px;margin:0 2px}
+[data-theme="dark"] .db-mode{color:#7C87A0}
+[data-theme="dark"] .db-mode-sep{background:rgba(148,163,196,.3)}
+.db-mode.sel{background:#fff;color:#2E2A26;box-shadow:0 1px 5px rgba(0,0,0,.10)}
+[data-theme="dark"] .db-mode.sel{background:#2A3346;color:#E8EDF6}
+.db-hist{display:flex;gap:6px}
+.db-histbtn{width:40px;height:34px;border:0;border-radius:10px;background:transparent;font-size:22px;cursor:pointer;color:#B7AFA3}
+[data-theme="dark"] .db-histbtn{color:#5E6880}
+.db-histbtn:not(:disabled){color:#6E6458}
+[data-theme="dark"] .db-histbtn:not(:disabled){color:#B4D45A}
+.db-histbtn:disabled{opacity:.45;cursor:default}
+.db-size{gap:12px;margin-bottom:14px;font-size:13px;color:#7A7268}
+[data-theme="dark"] .db-size{color:#7C87A0}
+.db-size input{flex:1;accent-color:#DDB04C;height:4px}
+.db-colors{display:flex;gap:11px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 8px;margin-bottom:6px}
+.db-colors::-webkit-scrollbar{display:none}
+.db-color{flex:0 0 28px;width:28px;height:28px;border-radius:50%;border:2px solid transparent;cursor:pointer;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.10);transition:transform .12s}
+.db-color.sel{border-color:#DDB04C;transform:scale(1.14)}
+.db-tabs{display:flex;justify-content:center;gap:40px;border-top:1px solid rgba(150,140,125,.18);padding-top:12px}
+.db-tab{border:0;background:transparent;font-family:inherit;font-size:13px;color:#9A9184;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 8px;position:relative}
+[data-theme="dark"] .db-tab{color:#7C87A0}
+.db-tab .ic{font-size:17px;line-height:1}
+.db-tab.sel{color:#2E2A26;font-weight:600}
+[data-theme="dark"] .db-tab.sel{color:#B4D45A}
+.db-tab.sel::after{content:"";position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);
+  width:24px;height:3px;border-radius:2px;background:#DDB04C}
+/* 命名小弹窗 */
+.db-name{position:fixed;inset:0;z-index:85;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.4);padding:24px}
+.db-name.show{display:flex}
+.db-namebox{width:min(88vw,340px);background:#FFFDF9;border-radius:18px;padding:20px;box-shadow:0 16px 40px rgba(0,0,0,.25)}
+[data-theme="dark"] .db-namebox{background:#1B2130}
+.db-namebox h4{margin:0 0 4px;font-size:16px;color:#2E2A26}
+[data-theme="dark"] .db-namebox h4{color:#E8EDF6}
+.db-namebox p{margin:0 0 14px;font-size:11.5px;color:#9A9184;line-height:1.5}
+.db-namebox input{width:100%;border:1px solid rgba(150,140,125,.35);border-radius:10px;background:#fff;color:#2E2A26;
+  font-family:inherit;font-size:14px;padding:11px 12px;outline:none}
+[data-theme="dark"] .db-namebox input{background:#111724;color:#E8EDF6;border-color:rgba(148,163,196,.3)}
+.db-namebox .acts{display:flex;gap:10px;margin-top:16px}
+.db-namebox .acts button{flex:1;border:0;border-radius:11px;padding:11px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.db-ncancel{background:#F2EEE7;color:#7A7268}
+[data-theme="dark"] .db-ncancel{background:#111724;color:#9AA3B8}
+.db-nsave{background:linear-gradient(120deg,#E7C36A,#DDB04C);color:#4A3410}
 </style>
 </head>
 <body>
@@ -606,6 +695,66 @@ textarea::placeholder{color:var(--dim2)}
 
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 
+<!-- 手绘心情表情：全屏画板（Suki 风格） -->
+<div class="drawboard" id="drawBoard" aria-hidden="true">
+  <div class="db-top">
+    <button class="db-back" id="dbBack" aria-label="返回">‹</button>
+    <div class="db-title">心情日记</div>
+    <button class="db-done" id="dbDone">完成</button>
+  </div>
+  <div class="db-stage">
+    <div class="db-paper" id="dbPaper">
+      <canvas id="dbBase"></canvas>
+      <canvas id="dbCanvas"></canvas>
+    </div>
+  </div>
+  <div class="db-tools">
+    <div class="db-toolrow db-tool-top">
+      <div class="db-modes">
+        <button class="db-mode" id="dbEraser" title="橡皮" aria-label="橡皮">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8.7 20.5 4 15.8a1.6 1.6 0 0 1 0-2.3L13.9 3.6a1.6 1.6 0 0 1 2.3 0l4.2 4.2a1.6 1.6 0 0 1 0 2.3l-8.9 8.9H8.7z"/>
+            <path d="m9.8 10.7 6.6 6.6"/>
+            <path d="M4 20.5h16"/>
+          </svg>
+        </button>
+        <i class="db-mode-sep"></i>
+        <button class="db-mode sel" id="dbBrush" title="画笔" aria-label="画笔">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 3.5 21.5 5 13 13.5 10.5 11 20 3.5z"/>
+            <path d="M10.5 11 4.5 17 3.5 21l4-1 6-6z" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+      </div>
+      <div class="db-hist">
+        <button class="db-histbtn" id="dbUndo" title="撤销">↶</button>
+        <button class="db-histbtn" id="dbRedo" title="重做">↷</button>
+      </div>
+    </div>
+    <div class="db-toolrow db-size">
+      <span>大小</span>
+      <input type="range" id="dbSize" min="2" max="44" value="14">
+    </div>
+    <div class="db-colors" id="dbColors"></div>
+    <div class="db-tabs">
+      <button class="db-tab" data-t="base"><span class="ic">◍</span>底色</button>
+      <button class="db-tab sel" data-t="ink"><span class="ic">✎</span>画笔</button>
+    </div>
+  </div>
+</div>
+<!-- 画板：表情命名 -->
+<div class="db-name" id="dbName">
+  <div class="db-namebox">
+    <h4>给这个表情起个名字</h4>
+    <p>名字会显示在表情下方，小苗也能读懂你的心情。</p>
+    <input type="text" id="dbNameInput" maxlength="12" placeholder="比如：开心、累、释然…">
+    <div class="acts">
+      <button class="db-ncancel" id="dbNameCancel">取消</button>
+      <button class="db-nsave" id="dbNameSave">保存</button>
+    </div>
+  </div>
+</div>
+
 <div class="umask" id="updMask" style="display:none">
   <div class="ucard">
     <div class="ut">发现新版本 <b id="updVer"></b></div>
@@ -625,7 +774,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.7.4";
+const APP_VERSION = "1.7.5";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -670,6 +819,60 @@ const MOOD_TXT = ["丧", "平静", "开心", "愤怒", "烦恼"];
 function moodImg(score, size, cls){
   const s = Math.max(1, Math.min(5, score||3));
   return `<img class="emo ${cls||""}" src="${MOOD_IMG[s-1]}" style="width:${size}px;height:${size}px" alt="">`;
+}
+/* ---- 手绘心情表情：统一读取入口 ---- */
+function moodById(id){ return (S.customMoods||[]).find(m=>m.id===id) || null; }
+/* 取某天心情对应的图片 src（自定义优先，其次预设，缺省第 3 档） */
+function moodSrc(rec){
+  if(rec && rec.custom){
+    /* 已固化进当天记录的图片：即使表情被从库里删掉，历史卡片仍显示当时的表情 */
+    if(rec.customImg) return rec.customImg;
+    const m = moodById(rec.custom); if(m && m.img) return m.img;
+  }
+  return MOOD_IMG[Math.max(1,Math.min(5,(rec&&rec.score)||3))-1];
+}
+/* 取某天心情的名字（自定义名优先，其次预设名） */
+function moodName(rec){
+  if(rec && rec.custom){
+    if(rec.customName) return rec.customName;
+    const m = moodById(rec.custom); if(m && m.name) return m.name;
+  }
+  return MOOD_TXT[Math.max(1,Math.min(5,(rec&&rec.score)||3))-1] || "未知";
+}
+/* 打包心情记录：把自定义表情的图片与名字固化进当天记录。
+   这样即使之后从表情库里删掉该表情，历史卡片仍能显示当时的表情与名字。 */
+function moodPack(rec, score, custom, text){
+  const old = rec || {};
+  const m = custom ? moodById(custom) : null;
+  return {t:Date.now(), score:score||0, custom:custom||"",
+    /* 图片/名字一旦固化就一直保留，保证删掉表情后历史卡片照常显示 */
+    customImg: m ? m.img : (old.customImg||""),
+    customName: m ? m.name : (old.customName||""),
+    text: text||""};
+}
+/* ---- 自定义表情长按删除气泡：挂到 body、fixed 定位，避免被滚动容器裁切；全局只注册一次 ---- */
+let _moodHoldPop=null;
+function moodHideHoldPop(){ if(_moodHoldPop){ _moodHoldPop.remove(); _moodHoldPop=null; } }
+function moodShowHoldPop(anchor, onDel){
+  moodHideHoldPop();
+  const r=anchor.getBoundingClientRect();
+  const pop=document.createElement("div");
+  pop.className="delpop";
+  pop.textContent="删除";
+  pop.style.left=(r.left+r.width/2)+"px";
+  pop.style.top=(r.top-6)+"px";
+  pop.onclick=e=>{ e.stopPropagation(); onDel(); };
+  document.body.appendChild(pop);
+  /* 夹在视口内，靠边的表情气泡不被裁切（气泡以中心对齐，半宽约 30px） */
+  const half=pop.offsetWidth/2||30;
+  pop.style.left=Math.max(half+6, Math.min(window.innerWidth-half-6, r.left+r.width/2))+"px";
+  pop.classList.add("show"); _moodHoldPop=pop;
+}
+document.addEventListener("touchstart", e=>{ if(_moodHoldPop && !_moodHoldPop.contains(e.target)) moodHideHoldPop(); }, true);
+document.addEventListener("mousedown", e=>{ if(_moodHoldPop && !_moodHoldPop.contains(e.target)) moodHideHoldPop(); }, true);
+/* 生成日历/卡片里的心情 <img> */
+function moodImgRec(rec, size, cls){
+  return `<img class="emo ${cls||""}" src="${moodSrc(rec)}" style="width:${size}px;height:${size}px;object-fit:contain" alt="">`;
 }
 /* 拍照框内照片：内联样式强制铺满框体（不依赖外部 CSS 与 inset，兼容旧 WebView），与占位框同大同位、居中 */
 function SHOT_IMG(p){
@@ -1026,7 +1229,8 @@ function defState(){
     },
     days:{},
     taskSets:{},
-    flags:{}
+    flags:{},
+    customMoods:[]           /* 手绘心情表情库：[{id, name, img, t}] */
   };
 }
 let S = null;
@@ -1155,12 +1359,21 @@ function compress(file, max, q){
 /* ===== 弹层 ===== */
 const modal = document.getElementById("modal");
 const sheet = document.getElementById("sheet");
+/* body 滚动锁定：解决「聊天→人设」这类弹层内换页关闭后 body 被永久设为
+   overflow:hidden、设置页无法上下滑动的问题。
+   本 App 的 sheet 是单容器内容替换（每次 openSheet 直接覆盖 innerHTML），
+   因此关键是：只有弹层真正从「关闭」变为「打开」时才记录一次 body 原始状态；
+   弹层内部换页（聊天页里点人设）不重记，否则会把已锁定的 hidden 记成原始值。 */
 let _prevBodyOverflow = "", _prevBodyOB = "";
 function openSheet(html){
+  const wasOpen = modal.classList.contains("show");
   sheet.classList.remove("chat-sheet");   /* 每次打开重置专用布局 */
   sheet.innerHTML = '<div class="grab"></div>' + html;
-  _prevBodyOverflow = document.body.style.overflow;
-  _prevBodyOB = document.body.style.overscrollBehavior;
+  if(!wasOpen){
+    /* 仅从真正关闭状态打开时记录，弹层内换页保持第一次的记录 */
+    _prevBodyOverflow = document.body.style.overflow;
+    _prevBodyOB = document.body.style.overscrollBehavior;
+  }
   document.body.style.overflow = "hidden";
   document.body.style.overscrollBehavior = "none";
   /* 若上一次关闭动画还没结束，直接终止它并立即展示，避免快速连点错乱 */
@@ -1178,6 +1391,7 @@ function closeSheet(){
     _sheetCloseTimer = null;
     modal.classList.remove("show","closing");
     sheet.innerHTML = "";
+    if(typeof moodHideHoldPop === "function") moodHideHoldPop();  /* 清理长按删除气泡 */
     if(typeof miaoPruneBalls === "function") miaoPruneBalls();   /* 弹层关了，里面的小球动画引擎一并释放 */
   }, 180);
 }
@@ -1189,8 +1403,10 @@ modal.addEventListener("touchmove", e=>{
   if(t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.tagName === "SELECT")) return;
   let n = t;
   while(n && n !== modal){
-    const oy = getComputedStyle(n).overflowY;
-    if(oy === "auto" || oy === "scroll") return;   /* 命中内部滚动区，让它正常滚 */
+    const cs = getComputedStyle(n);
+    /* 命中内部滚动区就放行：overflowY 管上下滚，overflowX 管表情行横滑 */
+    if(cs.overflowY === "auto" || cs.overflowY === "scroll" ||
+       cs.overflowX === "auto" || cs.overflowX === "scroll") return;
     n = n.parentElement;
   }
   e.preventDefault();
@@ -1270,8 +1486,8 @@ function tskCard(id, rec, sub){
   let thumb = "";
   if(done && rec && rec.photo){
     thumb = `<img class="pthumb" src="${rec.photo}" data-photo="${id}" alt="">`;
-  }else if(id==="mood" && done && rec && rec.score){
-    thumb = `<img class="pthumb mood" src="${MOOD_IMG[Math.max(1,Math.min(5,rec.score||3))-1]}" alt="">`;
+  }else if(id==="mood" && done && rec && (rec.score || rec.custom)){
+    thumb = `<img class="pthumb mood" src="${moodSrc(rec)}" alt="">`;
   }
   let st;
   if(done){
@@ -1493,29 +1709,71 @@ function openStudyRead(dateKey, kind){
 function openMood(dateKey){
   const k = dateKey || today();
   const rec = S.days[k] && S.days[k].mood;
-  let score = rec ? (rec.score||3) : 3;
+  let score = rec ? (rec.score||0) : 0;              /* 0=未选，1-5=预设 */
+  let custom = rec ? (rec.custom||"") : "";          /* 自定义表情 id */
   const isEdit = !!rec;
   const dayLabel = k===today() ? "今天" : k.slice(5).replace("-","月")+"日";
+  /* 表情行：5 个预设 + 已保存自定义 + 白色加号（可左右滑动） */
+  const presetHtml = MOOD_IMG.map((m,i)=>`<button data-s="${i+1}" class="mbtn ${(!custom&&(i+1)===score)?"sel":""}"><img src="${m}" alt=""><span>${MOOD_TXT[i]}</span></button>`).join("");
+  const customHtml = (S.customMoods||[]).map(m=>`<button data-c="${m.id}" class="mbtn ${(custom===m.id)?"sel":""}"><img src="${m.img}" alt=""><span>${esc(m.name||"自定义")}</span></button>`).join("");
+  const addHtml = `<button class="mbtn add" id="mAdd" title="画一个新表情"><span class="circle">+</span><span>画一个</span></button>`;
   openSheet(`<h3>${isEdit?"编辑心情日记":"心情日记"}</h3>
-    <p class="d">${dayLabel}${isEdit?" · 已记录 "+fmtT(rec.t):""}</p>
-    <div class="moodrow" id="mOpt">${MOOD_IMG.map((m,i)=>`<button data-s="${i+1}" class="mbtn ${(i+1)===score?"sel":""}"><img src="${m}" alt=""><span>${MOOD_TXT[i]}</span></button>`).join("")}</div>
+    <p class="d">${dayLabel}${isEdit?" · 已记录 "+fmtT(rec.t):""} · 表情可左右滑动</p>
+    <div class="moodrow" id="mOpt">${presetHtml}${customHtml}${addHtml}</div>
     <textarea id="mText" rows="9" placeholder="今天最想记下的一件事…" style="margin-top:14px;min-height:170px">${isEdit?esc(rec.text||""):""}</textarea>
     <button class="btn wide" id="mSubmit">${isEdit?"保存修改":"保存日记"}</button>
     ${isEdit?`<button class="btn line wide" id="mClear">清除打卡记录</button>`:""}`);
-  document.querySelectorAll("#mOpt button").forEach(b=>b.onclick=()=>{
+  const selAll = ()=>document.querySelectorAll("#mOpt button");
+  document.querySelectorAll("#mOpt button[data-s]").forEach(b=>b.onclick=()=>{
     const s=+b.dataset.s;
-    if(score===s){ score=0; document.querySelectorAll("#mOpt button").forEach(x=>x.classList.remove("sel")); }
-    else { score=s; document.querySelectorAll("#mOpt button").forEach(x=>x.classList.toggle("sel",x===b)); }
+    if(!custom && score===s){ score=0; selAll().forEach(x=>x.classList.remove("sel")); }
+    else { score=s; custom=""; selAll().forEach(x=>x.classList.toggle("sel",x===b)); }
   });
+  /* 自定义表情：短按选中；长按弹出删除气泡（画错可删） */
+  let _holdTimer=null;
+  document.querySelectorAll("#mOpt button[data-c]").forEach(b=>{
+    const id=b.dataset.c;
+    let fired=false;
+    const start=()=>{
+      fired=false; clearTimeout(_holdTimer);
+      _holdTimer=setTimeout(()=>{
+        fired=true;
+        moodShowHoldPop(b, ()=>{
+          const keepText=(document.getElementById("mText")||{}).value||"";
+          S.customMoods=(S.customMoods||[]).filter(m=>m.id!==id);
+          if(custom===id) custom="";
+          moodHideHoldPop(); save(); toast("表情已删除");
+          /* 重开本弹层刷新列表，保留未提交文字；历史记录里固化的图片不受影响 */
+          openMood(k);
+          const ta=document.getElementById("mText"); if(ta) ta.value=keepText;
+        });
+      }, 550);
+    };
+    const cancel=()=>{ clearTimeout(_holdTimer); };
+    b.addEventListener("touchstart", start, {passive:true});
+    b.addEventListener("mousedown", start);
+    ["touchend","touchmove","touchcancel","mouseup","mouseleave"].forEach(ev=>b.addEventListener(ev, cancel));
+    b.onclick=()=>{
+      if(fired){ fired=false; return; }   /* 长按后不触发选中 */
+      moodHideHoldPop();
+      if(custom===id){ custom=""; selAll().forEach(x=>x.classList.remove("sel")); }
+      else { custom=id; score=0; selAll().forEach(x=>x.classList.toggle("sel",x===b)); }
+    };
+  });
+  /* 打开全屏画板：返回后重新打开本弹层并带上新画的表情 */
+  document.getElementById("mAdd").onclick = ()=>{
+    const keepText = document.getElementById("mText").value;
+    openDrawBoard(k, keepText);
+  };
   document.getElementById("mSubmit").onclick = ()=>{
     const txt = document.getElementById("mText").value.trim();
-    if(!score && !txt){
+    if(!score && !custom && !txt){
       if(S.days[k]){ delete S.days[k].mood; if(!Object.keys(S.days[k]).length) delete S.days[k]; }
       save(); closeSheet(); renderAll(); toast("已清除心情记录"); return;
     }
-    if(!score) return toast("选一个心情表情，或清空文字后清除记录");
+    if(!score && !custom) return toast("选一个心情表情，或清空文字后清除记录");
     if(!S.days[k]) S.days[k] = {};
-    S.days[k].mood = {t:Date.now(), score, text:txt};
+    S.days[k].mood = moodPack(S.days[k].mood, score, custom, txt);
     save(); closeSheet(); renderAll();
     toast(isEdit ? "日记已修改" : "日记已保存");
   };
@@ -1525,6 +1783,224 @@ function openMood(dateKey){
       save(); closeSheet(); renderAll(); toast("已清除心情记录");
     };
   }
+}
+
+/* ===== 手绘心情表情 · 全屏画板 ===== */
+/* 调色盘：墨色 + 白色 + 马卡龙色系（红橙黄绿青蓝紫，偏淡）+ 原有经典色，全部保留 */
+const DB_COLORS = ["#3A3A3A","#FFFFFF",
+  "#F4A7A5","#F6B38A","#F7D488","#F3E39A","#BFE0A1","#9AD9B4","#A3DDD6","#9CC9E8","#A9BCE8","#C3B1E1","#E0AED7","#EDB3C6",
+  "#8B7355","#C8892E","#9BAF6D","#8FA9CE","#4A6FA5","#D1695B","#B07BA8","#4FB0A5"];
+const DB_OUT_SIZE = 256;   /* 与 5 个预设表情同尺寸 */
+let db = null;  /* 当前画板会话状态 */
+function openDrawBoard(dateKey, keepText){
+  const board = document.getElementById("drawBoard");
+  const baseCv = document.getElementById("dbBase");
+  const cv = document.getElementById("dbCanvas");
+  board.classList.add("show");
+  board.setAttribute("aria-hidden","false");
+  /* 两层画布叠放：底层 dbBase 只画圆底色，上层 dbCanvas 只放笔迹；互不影响 */
+  const paper = document.getElementById("dbPaper");
+  const rect = paper.getBoundingClientRect();
+  const size = Math.max(280, Math.round(rect.width));
+  const dpr = Math.min(2, window.devicePixelRatio||1);
+  [baseCv, cv].forEach(c=>{ c.width=size*dpr; c.height=size*dpr; });
+  const baseCtx = baseCv.getContext("2d"), ctx = cv.getContext("2d");
+  baseCtx.scale(dpr,dpr); ctx.scale(dpr,dpr);
+  db = {
+    k:dateKey, keepText:keepText||"", size:size, dpr:dpr,
+    baseCtx:baseCtx, ctx:ctx, baseCv:baseCv, cv:cv,
+    mode:"ink",            /* ink=画笔 / eraser=橡皮 / base=调底色 */
+    color:"#3A3A3A",       /* 画笔色 */
+    baseColor:"#A9CCEE",   /* 圆形底色（参考图的浅蓝） */
+    brush:14,
+    drawing:false, undo:[], redo:[],
+    edgeSeed: Math.random()*1000
+  };
+  buildColorRow();
+  bindDrawEvents();
+  redrawBase();
+  updateHistBtns();
+}
+function closeDrawBoard(){
+  const board = document.getElementById("drawBoard");
+  board.classList.remove("show");
+  board.setAttribute("aria-hidden","true");
+  document.getElementById("dbName").classList.remove("show");
+  db = null;
+}
+/* 生成参考图那种“手绘毛边”的圆形路径：半径随角度做低频正弦波动 */
+function wavyCircle(ctx, cx, cy, r, seed){
+  const steps = 220;
+  ctx.beginPath();
+  for(let i=0;i<=steps;i++){
+    const a = i/steps*Math.PI*2;
+    /* 细密小毛边：高频、小振幅，整体仍是明显的圆（对齐 Suki 参考图的手绘边缘） */
+    const wob = 1 + 0.012*Math.sin(a*13+seed) + 0.008*Math.sin(a*23+seed*1.7)
+                  + 0.005*Math.sin(a*41+seed*.5) + 0.003*Math.sin(a*67+seed*2.3);
+    const rr = r*wob;
+    const x = cx + Math.cos(a)*rr, y = cy + Math.sin(a)*rr;
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.closePath();
+}
+/* 只重画底层圆底色 —— 上层笔迹放在独立 canvas，完全不受影响 */
+function redrawBase(){
+  if(!db) return;
+  const c=db.baseCtx, sz=db.size;
+  c.clearRect(0,0,sz,sz);
+  wavyCircle(c, sz/2, sz/2, sz*0.445, db.edgeSeed);   /* 约为此前的 1.1 倍 */
+  c.fillStyle = db.baseColor; c.fill();
+}
+/* 只保存上层笔迹快照 —— 底色不参与撤销/重做 */
+function artSnapshot(){
+  if(!db) return null;
+  const snap=document.createElement("canvas");
+  snap.width=db.cv.width; snap.height=db.cv.height;
+  snap.getContext("2d").drawImage(db.cv,0,0);
+  return snap;
+}
+function artRestore(snap){
+  if(!db) return;
+  const c=db.ctx;
+  c.save(); c.setTransform(1,0,0,1,0,0);
+  c.clearRect(0,0,db.cv.width,db.cv.height);
+  if(snap) c.drawImage(snap,0,0);
+  c.restore();
+}
+function snapshot(){
+  if(!db) return;
+  db.undo.push(artSnapshot());
+  if(db.undo.length>24) db.undo.shift();
+  db.redo=[];
+  updateHistBtns();
+}
+function updateHistBtns(){
+  const u=document.getElementById("dbUndo"), r=document.getElementById("dbRedo");
+  if(u) u.disabled = !db || db.undo.length===0;
+  if(r) r.disabled = !db || db.redo.length===0;
+}
+function buildColorRow(){
+  const row=document.getElementById("dbColors");
+  row.innerHTML = DB_COLORS.map((c,i)=>`<div class="db-color${c===db.color?" sel":""}" data-c="${c}" style="background:${c}"></div>`).join("");
+  row.querySelectorAll(".db-color").forEach(el=>el.onclick=()=>{
+    db.color=el.dataset.c;
+    row.querySelectorAll(".db-color").forEach(x=>x.classList.toggle("sel",x===el));
+    /* 底色模式选色：只改底层圆形，上层笔迹一律不动 */
+    if(db.mode==="base"){
+      db.baseColor=db.color;
+      redrawBase();
+    }
+  });
+}
+function bindDrawEvents(){
+  const cv=db.cv;  /* 只在上层 canvas 落笔；底层不接收任何绘制 */
+  const pos = e=>{
+    const r=cv.getBoundingClientRect(), t=e.touches?e.touches[0]:e;
+    return {x:(t.clientX-r.left)/r.width*db.size, y:(t.clientY-r.top)/r.height*db.size};
+  };
+  const start = e=>{
+    if(!db || db.mode==="base") return;   /* 底色模式只选色，不落笔 */
+    if(e.cancelable) e.preventDefault();
+    snapshot();
+    db.drawing=true;
+    const p=pos(e), ctx=db.ctx;
+    ctx.lineCap="round"; ctx.lineJoin="round";
+    ctx.beginPath(); ctx.moveTo(p.x,p.y);
+  };
+  const move = e=>{
+    if(!db || !db.drawing) return;
+    if(e.cancelable) e.preventDefault();
+    const p=pos(e), ctx=db.ctx;
+    if(db.mode==="eraser"){
+      /* 橡皮擦只作用于上层：destination-out 擦掉上层笔迹，露出下面的圆底色 */
+      ctx.globalCompositeOperation="destination-out";
+      ctx.lineWidth=db.brush*2.6; ctx.strokeStyle="rgba(0,0,0,1)";
+    }else{
+      ctx.globalCompositeOperation="source-over";
+      ctx.lineWidth=db.brush; ctx.strokeStyle=db.color;
+    }
+    ctx.lineTo(p.x,p.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.x,p.y);
+  };
+  const end = e=>{
+    if(!db || !db.drawing) return;
+    db.drawing=false;
+    db.ctx.globalCompositeOperation="source-over";
+  };
+  /* 用属性绑定，重复打开画板时自动覆盖，不会叠加监听器 */
+  cv.onmousedown=start; cv.onmousemove=move; window.onmouseup=end;
+  cv.ontouchstart=start; cv.ontouchmove=move; window.ontouchend=end;
+}
+/* 工具栏绑定（只绑一次） */
+(function bindDrawToolbar(){
+  document.getElementById("dbBack").onclick = ()=>{
+    const k=db?db.k:today(), t=db?db.keepText:"";
+    closeDrawBoard();
+    setTimeout(()=>{ openMood(k); const ta=document.getElementById("mText"); if(ta) ta.value=t; },120);
+  };
+  document.getElementById("dbBrush").onclick = ()=>setDrawMode("ink");
+  document.getElementById("dbEraser").onclick = ()=>setDrawMode("eraser");
+  document.getElementById("dbUndo").onclick = ()=>{
+    if(!db||!db.undo.length) return;
+    db.redo.push(artSnapshot());
+    artRestore(db.undo.pop());   /* 只回退上层笔迹，底色不动 */
+    updateHistBtns();
+  };
+  document.getElementById("dbRedo").onclick = ()=>{
+    if(!db||!db.redo.length) return;
+    db.undo.push(artSnapshot());
+    artRestore(db.redo.pop());
+    updateHistBtns();
+  };
+  document.getElementById("dbSize").oninput = e=>{ if(db) db.brush=+e.target.value; };
+  document.querySelectorAll(".db-tab").forEach(tab=>tab.onclick=()=>{
+    document.querySelectorAll(".db-tab").forEach(x=>x.classList.toggle("sel",x===tab));
+    setDrawMode(tab.dataset.t);
+  });
+  /* 完成 → 命名 */
+  document.getElementById("dbDone").onclick = ()=>{
+    if(!db) return;
+    const ta=document.getElementById("dbNameInput");
+    ta.value="";
+    document.getElementById("dbName").classList.add("show");
+    setTimeout(()=>ta.focus(),80);
+  };
+  document.getElementById("dbNameCancel").onclick = ()=>document.getElementById("dbName").classList.remove("show");
+  document.getElementById("dbNameSave").onclick = saveDrawnMood;
+})();
+function setDrawMode(m){
+  if(!db) return;
+  db.mode=m;
+  document.getElementById("dbBrush").classList.toggle("sel",m==="ink");
+  document.getElementById("dbEraser").classList.toggle("sel",m==="eraser");
+  document.querySelectorAll(".db-tab").forEach(t=>t.classList.toggle("sel",t.dataset.t===m||(m==="eraser"&&t.dataset.t==="ink")));
+}
+/* 保存画好的表情：压缩为小图，加入库，选中当天 */
+function saveDrawnMood(){
+  if(!db) return;
+  const name=(document.getElementById("dbNameInput").value||"").trim()||"我的表情";
+  /* 与预设表情同为 256×256 的透底 PNG：圆底色 + 上层笔迹合成，四周不填任何白色 */
+  const out=document.createElement("canvas"); out.width=out.height=DB_OUT_SIZE;
+  const octx=out.getContext("2d");
+  octx.clearRect(0,0,DB_OUT_SIZE,DB_OUT_SIZE);
+  octx.drawImage(db.baseCv, 0,0,db.baseCv.width,db.baseCv.height, 0,0,DB_OUT_SIZE,DB_OUT_SIZE);
+  octx.drawImage(db.cv,     0,0,db.cv.width,db.cv.height,     0,0,DB_OUT_SIZE,DB_OUT_SIZE);
+  const img=out.toDataURL("image/png");
+  const id="c"+Date.now();
+  if(!S.customMoods) S.customMoods=[];
+  S.customMoods.push({id, name, img, t:Date.now()});
+  if(S.customMoods.length>30) S.customMoods=S.customMoods.slice(-30);
+  /* 应用到当天心情（沿用打开时已有的 score / 文字） */
+  const k=db.k, keepText=db.keepText;
+  const prev=(S.days[k]&&S.days[k].mood)||{};
+  if(!S.days[k]) S.days[k]={};
+  S.days[k].mood=moodPack(prev, 0, id, keepText||prev.text||"");
+  save();
+  closeDrawBoard();
+  toast("已保存表情「"+name+"」");
+  renderAll();
+  /* 回到心情半屏并重渲染：新表情立刻出现在列表里，不用退出重进 */
+  setTimeout(()=>{ openMood(k); }, 120);
 }
 
 /* ===== 某一天的详情 ===== */
@@ -1563,7 +2039,7 @@ function openDay(k){
   };
   const cells = activeIds(k).map(id=>{
     const t = TASKS.find(x=>x.id===id)||{};
-    const icon = id==="mood" ? (d.mood?moodImg(d.mood.score,26):"🫧") : (t.ico||"📋");
+    const icon = id==="mood" ? (d.mood?moodImgRec(d.mood,26):"🫧") : (t.ico||"📋");
     const title = id==="mood" ? "心情" : (t.nm||id).replace("打卡","");
     const late = (id==="wake"&&d.wake&&d.wake.late)||(id==="out"&&d.out&&d.out.late);
     return cell(icon, title, cellVal(id), !!d[id], late, id, d[id]&&d[id].photo);
@@ -1607,7 +2083,7 @@ function openReadOnlyView(id, k){
            <div class="rvrow"><b>时长</b><span>${durText(rec.dur)}</span></div>`;
     if(rec.photo) body += `<div class="ph" style="margin-top:12px"><img src="${rec.photo}"></div>`;
   }else if(id === "mood"){
-    body = `<div class="rvrow"><b>心情</b><span>${moodEmoji(rec.score)} · ${moodScoreName(rec.score)}</span></div>`;
+    body = `<div class="rvrow"><b>心情</b><span>${moodImgRec(rec,24)} ${esc(moodName(rec))}</span></div>`;
     if(rec.text) body += `<div class="rvrow" style="align-items:flex-start"><b>记录</b><span>${esc(rec.text)}</span></div>`;
   }
   // 追加一些只读样式（让信息对齐好看）
@@ -1669,7 +2145,7 @@ function monthView(){
     const full = allDone(rec, k);   /* 按该日期当天生效的任务配置判断，不能用今天的配置 */
     const isToday = k === today();
     const future = k > today();
-    const inner = hasMood ? moodImg(rec.mood.score, 40, full ? "" : "dim") : '<span class="dot"></span>';
+    const inner = hasMood ? moodImgRec(rec.mood, 40, full ? "" : "dim") : '<span class="dot"></span>';
     cells += `<div class="calcell${isToday?" today":""}${future?" future":""}"`
            + ` data-day="${k}"><div class="dn">${d}</div><div class="de">${inner}</div></div>`;
   }
@@ -2071,7 +2547,7 @@ function renderSet(){
 /* ===== 导出 / 导入 ===== */
 const jsonInput = document.getElementById("jsonInput");
 function exportData(){
-  const payload = {app:"selfdrive", version:1, exportedAt:new Date().toISOString(), settings:S.settings, days:S.days, taskSets:S.taskSets||{}, flags:S.flags||{}, miao:(typeof MIAO!=="undefined"?MIAO:null)};
+  const payload = {app:"selfdrive", version:1, exportedAt:new Date().toISOString(), settings:S.settings, days:S.days, taskSets:S.taskSets||{}, flags:S.flags||{}, customMoods:S.customMoods||[], miao:(typeof MIAO!=="undefined"?MIAO:null)};
   const json = JSON.stringify(payload);
   // 优先走原生桥：直接写文件到手机存储（无需剪贴板，无需额外权限）
   if(window.NativeUI && typeof NativeUI.saveJsonFile === "function"){
@@ -2103,7 +2579,7 @@ jsonInput.addEventListener("change", e=>{
       if(!o || typeof o.days !== "object") throw new Error("bad");
       const cnt = Object.keys(o.days).length;
       if(!confirm("导入 " + cnt + " 天的记录，将覆盖当前数据。继续？")) return;
-      S = Object.assign(defState(), {days:o.days, taskSets:o.taskSets||{}, flags:o.flags||{}},
+      S = Object.assign(defState(), {days:o.days, taskSets:o.taskSets||{}, flags:o.flags||{}, customMoods:o.customMoods||[]},
             {settings:Object.assign(defState().settings, o.settings||{})});
       if(o.miao){ MIAO = Object.assign(miaoDef(), o.miao); miaoSave(); }
       S.tab = "today";
@@ -4257,7 +4733,7 @@ function miaoBuildContext(){
     const md = S.days[dk] && S.days[dk].mood;
     if(md){
       const txt = (md.text||"").trim();
-      moods.push(dk + " 心情" + (MOOD_TXT[md.score-1] || "未知") + (txt ? "，写了：「" + txt + "」" : ""));
+      moods.push(dk + " 心情" + moodName(md) + (txt ? "，写了：「" + txt + "」" : ""));
     }
   }
   if(moods.length) lines.push("最近几天的心情日记：\n" + moods.join("\n"));
@@ -4325,7 +4801,12 @@ function miaoScanSignals(){
   for(let i=0;i<=3;i++){
     const dk = key(addDays(new Date(), -i));
     const md = S.days[dk] && S.days[dk].mood;
-    if(md && (md.score===1 || md.score===4 || md.score===5)){ low++; if(md.text && !lowTxt) lowTxt = String(md.text).trim(); }
+    /* 预设的丧/愤怒/烦恼算负面；自定义表情按名字里的关键词判断 */
+    const nm = md ? moodName(md) : "";
+    const lowByName = /丧|难过|低落|伤心|烦|生气|愤怒|累|崩|焦虑|委屈|emo|抑郁|不开心|难受/i.test(nm);
+    if(md && (md.score===1 || md.score===4 || md.score===5 || (md.custom && lowByName))){
+      low++; if(md.text && !lowTxt) lowTxt = String(md.text).trim();
+    }
   }
   if(low >= 2){
     sigs.push({type:"care", weight:4, hint:"他最近有 " + low + " 天心情不太好" + (lowTxt?"（写过：「"+lowTxt+"」）":"") + "。轻轻陪一句或问候，不追问、不说教。"});
