@@ -1,7 +1,7 @@
 {
-  "version": "1.7.5",
-  "versionCode": 42,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.7.5.apk",
-  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/dist/zilv-os-v1.7.5.apk",
-  "notes": "v1.7.5：心情日记新增「自定义手绘表情」——5 个预设之外可自己画，双层画板（底色与笔迹互不影响）、细密手绘毛边圆、马卡龙色系 22 色、保存为透底 PNG 与预设同款大小；表情行支持横滑，长按自定义表情可删除；表情图片和名字固化进当天记录，删掉表情后历史卡片照常显示；修复弹层嵌套导致设置页有时无法滑动的问题。"
+  "version": "1.7.6",
+  "versionCode": 43,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.7.6.apk",
+  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/dist/zilv-os-v1.7.6.apk",
+  "notes": "v1.7.6：小苗新增「本机数据技能」——发消息前在本机解析日期和关键词，检索全部历史打卡与心情日记，把相关原文一起交给模型；同时接入 GLM function calling，模型可自己调用 search_diary / read_day / diary_stats 连续查（并支持「再往前一天」这类追问），模型不支持工具时自动回退普通对话。系统提示明确用户已授权，不再以隐私为由拒绝；明确回答「上周二写了什么」「之前提到某某是哪天」。发送近况和命中片段，不传照片。"
 }

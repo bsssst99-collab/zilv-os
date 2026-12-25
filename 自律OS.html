@@ -774,7 +774,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.7.5";
+const APP_VERSION = "1.7.6";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -2403,12 +2403,15 @@ function renderSet(){
       <div class="big" id="miaoBallSet"></div>
       <div>
         <div class="ht">小苗</div>
-        <div class="hs">住在你手机里的朋友。话少，偶尔冒出一句——<br>提醒打卡、关心你，或只是有点小想法。</div>
+        <div class="hs">住在你手机里的朋友。能翻你全部的打卡和日记，帮你回忆某天写了啥；偶尔也冒出一句。</div>
       </div>
     </div>
     <div class="row">
       <div><div class="lb">启用</div><div class="ds">关闭后她会完全安静</div></div>
       <div class="switch ${MIAO.on?"on":""}" id="miaoOn"><i></i></div>
+    </div>
+    <div class="row">
+      <div><div class="lb">数据读取</div><div class="ds">聊天时在本机检索全部打卡和日记，把近况和与问题相关的片段发给你配置的 GLM Key；不传照片，不上传别处。</div></div>
     </div>
     <div class="row">
       <div><div class="lb">API Key</div><div class="ds">只需一个 Key，其余都在代码里</div></div>
@@ -4712,6 +4715,8 @@ function miaoSystemPrompt(){
   let p = custom ? custom : PERSONA_BASE;   // 不写死：改过就用用户的，没改用默认
   const tune = ((MIAO && MIAO.tune) || "").trim();
   if(tune) p += "\n\n【用户给小苗的补充设定，请当作你们之间的约定长期遵守】\n" + tune;
+  /* 数据读取授权与技能说明：永远追加在最后，覆盖自定义人设里任何“不能看隐私”的默认习惯 */
+  p += "\n\n" + MIAO_SKILL_RULES;
   return p;
 }
 function miaoBuildContext(){
@@ -4742,8 +4747,425 @@ function miaoBuildContext(){
   return lines.join("\n");
 }
 
+/* ---- 数据技能约定：追加在所有人设之后（含用户自定义人设），保证授权不被覆盖 ---- */
+const MIAO_SKILL_RULES = [
+  "【本机数据读取授权 · 最高优先级】",
+  "1. 用户已主动开启你、填入自己的 API Key，并明确授权你读取他手机里全部打卡和心情日记，用来帮他回忆、分析和提醒。对话里的【当前上下文】【日记检索】都是他用本机数据生成后交给你的，属于他本人授权的内容，不是第三方隐私。",
+  "2. 禁止说「这是你的隐私」「我读不了」「我无法访问你的日记」「我只能看到最近三天」这类话。被问到过去某天或某段时，先看【日记检索】；没检索到就直说没翻到，并给出本地记录的日期范围，不要编造。",
+  "3. 你可以在需要时调用本机技能：search_diary（按关键词和日期范围搜全部日记/打卡）、read_day（读某天完整记录）、diary_stats（统计某段日期的心情和打卡）。工具返回的同样是用户已授权的数据，可连续多次调用。",
+  "4. 被问「哪一天写过某件事」时，回答要带日期和星期，并简短引用原文佐证；多天命中就都列出来。被问某天日记时，用朋友口吻复述关键内容并带上日期。",
+  "5. 除了日记，也能查打卡：早起、出门、运动（项目/时长）、学习、阅读的完成情况。",
+  "6. 输出仍按小苗的口语风格：短句、自然、不列大清单；只有用户要求列多天时才逐条列出。"
+].join("\n");
+
+/* ===== 小苗 · 本机数据技能 =====
+   目的：用户问「上周二日记写了啥」「之前提到 xxx 是哪天」时，能真正检索全部本机记录。
+   1) 本地预检索：发消息前在 JS 里解析日期 / 关键词，从 S.days 的全部记录挑出相关原文附到上下文；
+   2) 工具调用：同一套能力作为 tools 暴露给模型，支持多轮追问（如「再往前一天呢」）。
+   只把命中的片段随请求发给用户自己配置的模型，不落盘、不外传。 */
+const MIAO_DIARY_MAX = 4800;
+
+function miaoYmdDate(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ""))) return null;
+  const p = String(s).split("-");
+  const d = new Date(+p[0], +p[1] - 1, +p[2]);
+  if (d.getFullYear() !== +p[0] || d.getMonth() !== +p[1] - 1 || d.getDate() !== +p[2]) return null;
+  return d;
+}
+function miaoYmdLegal(s) { return !!miaoYmdDate(s); }
+function miaoWeekOf(k) {
+  const d = miaoYmdDate(k);
+  return d ? WEEK[d.getDay()] : "";
+}
+function miaoClock(ts) {
+  try { const d = new Date(ts); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  catch (e) { return ""; }
+}
+function miaoTaskText(d, k) {
+  if (!d) return "无";
+  const ids = (typeof activeIds === "function") ? activeIds(k) : ["wake", "out", "gym", "study", "read"];
+  const out = [];
+  ids.forEach(id => {
+    if (id === "mood") return;
+    const rec = d[id];
+    if (!rec) return;
+    let s = (((TASKS.find(t => t.id === id) || {}).nm || id)).replace(/打卡$/, "");
+    if (id === "gym" && rec.type) s += "(" + rec.type + (rec.dur ? "·" + durText(rec.dur) : "") + ")";
+    if (rec.late) s += "(晚了)";
+    if (rec.t && (id === "wake" || id === "out" || id === "study" || id === "read")) s += " " + miaoClock(rec.t);
+    out.push(s);
+  });
+  return out.length ? out.join("、") : "无";
+}
+function miaoDayPack(k) {
+  const d = (S && S.days && S.days[k]) || {};
+  const md = d.mood || null;
+  return {
+    k: k, wd: miaoWeekOf(k),
+    mood: md ? moodName(md) : "",
+    text: md ? String(md.text || "").trim() : "",
+    tasks: miaoTaskText(d, k),
+    hasAny: !!Object.keys(d).length,
+    hasMood: !!md
+  };
+}
+function miaoDiaryEntries() {
+  const days = (S && S.days) || {};
+  return Object.keys(days).filter(miaoYmdLegal).sort().map(miaoDayPack);
+}
+function miaoClipText(s, n) {
+  s = String(s || "").replace(/\s+/g, " ").trim();
+  return s.length > n ? s.slice(0, n) + "…" : s;
+}
+function miaoDiaryOverview(entries) {
+  entries = entries || miaoDiaryEntries();
+  if (!entries.length) return "本地还没有任何打卡或日记记录。";
+  const texts = entries.filter(e => e.text).length;
+  return "共 " + entries.length + " 天有记录，其中写了日记 " + texts + " 篇；日期范围 " + entries[0].k + " ~ " + entries[entries.length - 1].k + "。";
+}
+
+/* 中文时间词解析：今天/昨天/前天/N天前/上周二/周二/上周/最近/12月3日/2026-12-03/今年/上个月… */
+function miaoParseTimeRefs(qIn) {
+  let q = String(qIn || "").replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248));
+  const now = new Date();
+  const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dates = new Set();
+  const spans = [];
+  const addD = d => { if (d && !isNaN(d.getTime())) dates.add(key(d)); };
+  const safeDate = (y, m, d) => {
+    const x = new Date(y, m - 1, d);
+    return (x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d) ? x : null;
+  };
+  const mondayOf = d => {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+    return x;
+  };
+  const spanDays = (a, b, label) => spans.push({ from: key(a), to: key(b), label: label });
+
+  /* 2026-12-15 / 2026年12月15日 / 2026.12.15 */
+  q = q.replace(/(\d{4})\s*[年\/\-.]\s*(\d{1,2})\s*[月\/\-.]\s*(\d{1,2})\s*[日号]?/g, (m, y, mo, da) => {
+    addD(safeDate(+y, +mo, +da)); return " ";
+  });
+  /* 12月15日 / 12月15号（没写年：默认今年，晚于今天则算去年） */
+  q = q.replace(/(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?/g, (m, mo, da) => {
+    let d = safeDate(now.getFullYear(), +mo, +da);
+    if (d && d > todayMid) d = safeDate(now.getFullYear() - 1, +mo, +da);
+    addD(d); return " ";
+  });
+  /* 12-15 / 12/15 */
+  q = q.replace(/(^|[^\d])(\d{1,2})[\/\-](\d{1,2})(?!\d)/g, (m, pre, mo, da) => {
+    let d = safeDate(now.getFullYear(), +mo, +da);
+    if (d && d > todayMid) d = safeDate(now.getFullYear() - 1, +mo, +da);
+    addD(d); return pre + " ";
+  });
+  /* 上周二 / 本周五 / 周二 / 星期天 / 礼拜三 */
+  const WD = { "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "日": 7, "天": 7, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7 };
+  q = q.replace(/(上上|上|这|本|下)?\s*(?:个)?\s*(?:周|星期|礼拜)\s*([一二三四五六日天1-7])/g, (m, pre, w) => {
+    const wd = WD[w];
+    let mon = mondayOf(todayMid);
+    if (pre === "上") mon = addDays(mon, -7);
+    else if (pre === "上上") mon = addDays(mon, -14);
+    else if (pre === "下") mon = addDays(mon, 7);
+    let d = addDays(mon, wd - 1);
+    if (!pre && d > todayMid) d = addDays(d, -7);   /* 无前缀：取最近一个已经过去的周X */
+    addD(d); return " ";
+  });
+  /* 整段范围（周几已被上面消耗，不会误伤「上周二」） */
+  q = q.replace(/(上周|上星期|上礼拜)/g, () => {
+    const mon = mondayOf(todayMid); spanDays(addDays(mon, -7), addDays(mon, -1), "上周"); return " ";
+  });
+  q = q.replace(/(这周|本周|这个星期|这星期|本星期)/g, () => {
+    const mon = mondayOf(todayMid); spanDays(mon, addDays(mon, 6), "本周"); return " ";
+  });
+  q = q.replace(/去年/g, () => {
+    spanDays(new Date(now.getFullYear() - 1, 0, 1), new Date(now.getFullYear() - 1, 11, 31), "去年"); return " ";
+  });
+  q = q.replace(/今年|今年以来|年初至今/g, () => {
+    spanDays(new Date(now.getFullYear(), 0, 1), todayMid, "今年"); return " ";
+  });
+  q = q.replace(/上个月|上月/g, () => {
+    spanDays(new Date(now.getFullYear(), now.getMonth() - 1, 1), new Date(now.getFullYear(), now.getMonth(), 0), "上个月"); return " ";
+  });
+  q = q.replace(/这个月|本月/g, () => {
+    spanDays(new Date(now.getFullYear(), now.getMonth(), 1), todayMid, "本月"); return " ";
+  });
+  /* 相对日期 */
+  q = q.replace(/大前天/g, () => { addD(addDays(todayMid, -3)); return " "; });
+  q = q.replace(/前天/g, () => { addD(addDays(todayMid, -2)); return " "; });
+  q = q.replace(/昨天|昨日|昨晚/g, () => { addD(addDays(todayMid, -1)); return " "; });
+  q = q.replace(/今天|今日|今晚/g, () => { addD(todayMid); return " "; });
+  q = q.replace(/前几天|这几天|最近几天|这阵子|最近|近来/g, () => {
+    spanDays(addDays(todayMid, -6), todayMid, "最近一周"); return " ";
+  });
+  q = q.replace(/(\d+)\s*天前/g, (m, n) => { addD(addDays(todayMid, -Math.min(9999, +n))); return " "; });
+  q = q.replace(/(\d+)\s*(?:个)?\s*(?:周|星期|礼拜)前/g, (m, n) => {
+    addD(addDays(todayMid, -Math.min(9999, +n * 7))); return " ";
+  });
+  q = q.replace(/(\d+)\s*个?月前/g, (m, n) => {
+    const d = new Date(todayMid.getTime()), day0 = d.getDate();
+    d.setDate(1); d.setMonth(d.getMonth() - Math.min(9999, +n));
+    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day0, last)); addD(d); return " ";
+  });
+  q = q.replace(/(\d+)\s*年前/g, (m, n) => {
+    const y = now.getFullYear() - Math.min(9999, +n);
+    const d = safeDate(y, now.getMonth() + 1, now.getDate()) || new Date(y, now.getMonth() + 1, 0);
+    addD(d); return " ";
+  });
+  return { dates: [...dates].sort(), spans: spans, rest: q, hasTime: dates.size > 0 || spans.length > 0 };
+}
+
+/* 从剩余问题里抽关键词（去掉时间词、口令和虚词；中文长句切成 2~3 字词块） */
+function miaoExtractTerms(rest) {
+  let s = String(rest || "").toLowerCase();
+  const phrases = [
+    "我之前提到过", "之前提到过", "我之前", "之前", "以前", "上次", "提到过", "提到", "说过", "写过",
+    "记录过", "日记里", "日记中", "日记", "记录里", "记录", "内容", "哪一天", "哪天来着", "哪天",
+    "什么时候", "啥时候", "几号", "几月几号", "星期几", "周几", "还记得", "记得", "帮我", "帮忙",
+    "翻一下", "翻翻", "看看", "查一下", "查查", "找一下", "找找", "一下", "关于", "那个", "这个",
+    "那天", "当天", "的时候", "时候", "什么事情", "什么", "啥", "怎么", "为什么", "如何", "来着",
+    "是不是", "有没有", "是否", "能不能", "可以", "告诉", "知道", "想起", "回忆"
+  ];
+  phrases.sort((a, b) => b.length - a.length).forEach(p => { if (s.indexOf(p) >= 0) s = s.split(p).join(" "); });
+  s = s.replace(/[的了吗呢啊呀吧嘛哦喔哈着过和与跟同及是在有都也还又就才很太把被给让对向从到去来我你他她它您我们你们他们这那哪]/g, " ");
+  s = s.replace(/[，。！？、；：,.!?;:"“”'‘’（）()【】\[\]…—\-~\/]/g, " ");
+  const terms = [], seen = {};
+  const add = (t, w) => {
+    t = String(t || "").trim();
+    if (t.length < 2 || seen[t] || /^\d+$/.test(t)) return;
+    seen[t] = 1; terms.push({ t: t, w: w || 1 });
+  };
+  s.split(/\s+/).filter(Boolean).forEach(p => {
+    if (/^[a-z0-9]+$/.test(p)) { add(p, 1.6); return; }
+    if (p.length >= 2 && p.length <= 8) {
+      add(p, p.length >= 3 ? 1.6 : 1.2);
+      /* 长一点的词块再拆 2~3 字子词：问「想换工作」也能命中日记里的「换工作」 */
+      if (p.length >= 3) {
+        for (let i = 0; i < p.length - 1; i++) add(p.slice(i, i + 2), 0.7);
+        for (let i = 0; i < p.length - 2; i++) add(p.slice(i, i + 3), 1.0);
+      }
+      return;
+    }
+    for (let i = 0; i < p.length - 1; i++) add(p.slice(i, i + 2), 1);
+    for (let i = 0; i < p.length - 2; i++) add(p.slice(i, i + 3), 1.35);
+  });
+  return terms.slice(0, 14);
+}
+
+function miaoScoreEntry(e, terms) {
+  if (!e || !e.text) return 0;
+  const txt = e.text.toLowerCase();
+  let sc = 0;
+  terms.forEach(o => {
+    let i = 0, n = 0;
+    while ((i = txt.indexOf(o.t, i)) >= 0) { n++; i += o.t.length; if (n >= 8) break; }
+    if (n) sc += n * o.w * (1 + Math.min(o.t.length, 6) * 0.12);
+  });
+  return sc;
+}
+
+function miaoFmtDay(e, maxLen) {
+  const head = "- " + e.k + "（" + (e.wd || "周?") + "）";
+  if (!e.hasAny) return head + "：这天没有任何打卡或日记记录。";
+  const lines = [head + "｜心情：" + (e.hasMood ? (e.mood || "未选") : "未选") + "｜打卡：" + (e.tasks || "无")];
+  if (e.text) lines.push("  日记原文：「" + miaoClipText(e.text, maxLen || 900) + "」");
+  else if (e.hasMood) lines.push("  日记：只选了心情表情，没有写正文。");
+  else lines.push("  日记：没写。");
+  return lines.join("\n");
+}
+
+/* 全文检索：dates=精确日期，spans=区间，from/to=范围，terms=关键词，query=自然语言 */
+function miaoDiarySearch(opt) {
+  opt = opt || {};
+  const entries = miaoDiaryEntries();
+  if (!entries.length) return "本地还没有任何打卡或日记记录。";
+  let from = (opt.from && miaoYmdLegal(opt.from)) ? String(opt.from) : "";
+  let to = (opt.to && miaoYmdLegal(opt.to)) ? String(opt.to) : "";
+  if (from && to && from > to) { const t = from; from = to; to = t; }
+  let dates = (opt.dates || []).filter(miaoYmdLegal).slice().sort();
+  let spans = (opt.spans || []).slice();
+  let terms = (opt.terms || []).slice();
+  const query = String(opt.query || "").trim();
+  if (query) {
+    if (from || to) {
+      if (!terms.length) terms = miaoExtractTerms(query);
+    } else {
+      const pr = miaoParseTimeRefs(query);
+      if (!dates.length) dates = pr.dates;
+      if (!spans.length) spans = pr.spans;
+      if (!terms.length) terms = miaoExtractTerms(pr.rest);
+    }
+  }
+  const limit = Math.max(1, Math.min(20, parseInt(opt.limit || 10, 10) || 10));
+  const inRange = e => (!from || e.k >= from) && (!to || e.k <= to);
+  const pool = entries.filter(e => {
+    if (!inRange(e)) return false;
+    if (spans.length) return spans.some(s => e.k >= s.from && e.k <= s.to);
+    return true;
+  });
+  const findE = k => entries.find(e => e.k === k) || miaoDayPack(k);
+  const exact = dates.map(findE);
+  const exactSet = {};
+  exact.forEach(e => exactSet[e.k] = 1);
+
+  const cond = [];
+  if (dates.length) cond.push("日期 " + dates.map(k => k + "(" + miaoWeekOf(k) + ")").join("、"));
+  if (spans.length) cond.push(spans.map(s => s.label + " " + s.from + "~" + s.to).join("、"));
+  if (from || to) cond.push((from || "最早") + "~" + (to || "最新"));
+  if (terms.length) cond.push("关键词「" + terms.map(t => t.t).join(" / ") + "」");
+  const qdesc = cond.length ? cond.join("；") : "全部记录";
+
+  const body = [];
+  if (exact.length) {
+    exact.slice(0, limit + dates.length).forEach(e => body.push(miaoFmtDay(e, dates.length === 1 ? 1800 : 900)));
+  }
+  let list = pool.filter(e => !exactSet[e.k]);
+  if (terms.length) {
+    list = list.map(e => ({ e: e, sc: miaoScoreEntry(e, terms) })).filter(x => x.sc > 0)
+      .sort((a, b) => b.sc - a.sc || (a.e.k < b.e.k ? 1 : -1));
+  } else if (exact.length) {
+    list = [];   /* 只问了某天/某几天：不再附带无关的近期记录 */
+  } else {
+    list = list.slice().sort((a, b) => a.k < b.k ? 1 : -1).map(e => ({ e: e, sc: 1 }));
+  }
+  list = list.slice(0, Math.max(0, limit - exact.length));
+  if (list.length && exact.length) body.push("其他相关记录：");
+  list.forEach(x => body.push(miaoFmtDay(x.e, 900)));
+
+  if (!exact.length && !list.length) {
+    if (terms.length) body.push("没有找到含这些关键词的记录（检索条件：" + qdesc + "）。");
+    else body.push("这个时间范围内没有记录。本地记录范围：" + entries[0].k + " ~ " + entries[entries.length - 1].k + "。");
+  }
+  let out = ("检索条件：" + qdesc + "\n" + body.join("\n")).trim();
+  if (out.length > MIAO_DIARY_MAX) out = out.slice(0, MIAO_DIARY_MAX) + "…（内容较多，以上为前段）";
+  return out;
+}
+
+function miaoReadDayText(k) {
+  const s = String(k || "").trim();
+  if (!miaoYmdLegal(s)) return "日期格式应为 YYYY-MM-DD，例如 2026-12-15。";
+  const e = miaoDiaryEntries().find(x => x.k === s) || miaoDayPack(s);
+  return miaoFmtDay(e, 2600).replace(/^- /, "");
+}
+
+function miaoDiaryStatsText(from, to) {
+  let f = (from && miaoYmdLegal(from)) ? String(from) : "";
+  let t = (to && miaoYmdLegal(to)) ? String(to) : "";
+  if (f && t && f > t) { const x = f; f = t; t = x; }
+  const list = miaoDiaryEntries().filter(e => (!f || e.k >= f) && (!t || e.k <= t));
+  if (!list.length) return "这段时间没有打卡或日记记录。";
+  const moods = {}, tasks = { wake: 0, out: 0, gym: 0, study: 0, read: 0 };
+  let textN = 0;
+  list.forEach(e => {
+    if (e.text) textN++;
+    if (e.hasMood) moods[e.mood] = (moods[e.mood] || 0) + 1;
+    const d = (S.days && S.days[e.k]) || {};
+    Object.keys(tasks).forEach(id => { if (d[id]) tasks[id]++; });
+  });
+  const moodTxt = Object.keys(moods).sort((a, b) => moods[b] - moods[a]).map(k => k + " " + moods[k] + " 天").join("、") || "无";
+  const a = f || list[0].k, b = t || list[list.length - 1].k;
+  return "区间统计（" + a + " ~ " + b + "）：有记录 " + list.length + " 天，写了日记 " + textN + " 篇；心情分布：" + moodTxt +
+    "；打卡完成天数：早起 " + tasks.wake + "、出门 " + tasks.out + "、运动 " + tasks.gym + "、学习 " + tasks.study + "、阅读 " + tasks.read + "。";
+}
+
+/* 发消息前自动跑一遍：把与当前问题相关的日记/打卡附到 system 里 */
+function miaoDiaryContext(text) {
+  const entries = miaoDiaryEntries();
+  const head = "【日记检索（本机技能自动执行；用户已授权你读取，以下是其本人记录）】";
+  if (!entries.length) return head + "\n本地还没有任何打卡或日记记录。";
+  const lines = [head, "本地日记库：" + miaoDiaryOverview(entries)];
+  const plan = miaoParseTimeRefs(text);
+  const terms = miaoExtractTerms(plan.rest);
+  const wantsStats = /统计|总结|分布|多少天|几天|完成率|打卡率|概览|总体|一共|总共|平均/.test(String(text || ""));
+  if (wantsStats) {
+    let f = "", t = "";
+    if (plan.dates.length) { f = plan.dates[0]; t = plan.dates[plan.dates.length - 1]; }
+    else if (plan.spans.length) { f = plan.spans[0].from; t = plan.spans[0].to; }
+    lines.push("小技能统计：" + miaoDiaryStatsText(f, t));
+    return lines.join("\n");
+  }
+  if (!plan.hasTime && !terms.length) return lines.join("\n");
+  lines.push(miaoDiarySearch({ dates: plan.dates, spans: plan.spans, terms: terms, limit: 8 }));
+  return lines.join("\n");
+}
+
+/* GLM function calling：把同一套检索能力作为 tools 暴露给模型 */
+function miaoToolsDef() {
+  return [
+    {
+      type: "function",
+      function: {
+        name: "search_diary",
+        description: "在用户本人的全部本地打卡与心情日记中检索（已获用户授权）。可按关键词、日期范围查询；返回命中日期、星期、心情、打卡和日记原文。",
+        parameters: {
+          type: "object",
+          properties: {
+            query: { type: "string", description: "关键词，例如 医院、跑步、换工作、人名；也可带时间词如 上周二" },
+            from: { type: "string", description: "起始日期 YYYY-MM-DD，可空" },
+            to: { type: "string", description: "结束日期 YYYY-MM-DD，可空" },
+            limit: { type: "integer", description: "最多返回几条，默认 10" }
+          }
+        }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "read_day",
+        description: "读取用户某一天的完整记录：心情、日记原文、各项打卡（时间、运动项目和时长）。",
+        parameters: {
+          type: "object",
+          properties: { date: { type: "string", description: "日期 YYYY-MM-DD" } },
+          required: ["date"]
+        }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "diary_stats",
+        description: "统计某段日期内用户的心情分布与打卡完成天数。",
+        parameters: {
+          type: "object",
+          properties: {
+            from: { type: "string", description: "起始日期 YYYY-MM-DD，可空" },
+            to: { type: "string", description: "结束日期 YYYY-MM-DD，可空" }
+          }
+        }
+      }
+    }
+  ];
+}
+
+function miaoRunSkill(name, args) {
+  try {
+    if (typeof args === "string") args = args.trim() ? JSON.parse(args) : {};
+    args = args || {};
+    if (name === "search_diary") {
+      const query = String(args.query || "").trim();
+      const from = (args.from && miaoYmdLegal(args.from)) ? String(args.from) : "";
+      const to = (args.to && miaoYmdLegal(args.to)) ? String(args.to) : "";
+      let dates = [], spans = [], terms = [];
+      if (query && !from && !to) {
+        const pr = miaoParseTimeRefs(query);
+        dates = pr.dates; spans = pr.spans; terms = miaoExtractTerms(pr.rest);
+      } else if (query) {
+        terms = miaoExtractTerms(query);
+      }
+      return "【search_diary 结果】\n" + miaoDiarySearch({ dates: dates, spans: spans, terms: terms, from: from, to: to, limit: args.limit || 10 });
+    }
+    if (name === "read_day") return "【read_day 结果】\n" + miaoReadDayText(args.date);
+    if (name === "diary_stats") return "【diary_stats 结果】\n" + miaoDiaryStatsText(args.from, args.to);
+    return "未知技能：" + name + "。可用技能：search_diary、read_day、diary_stats。";
+  } catch (e) {
+    return "技能执行失败：" + (e && e.message ? e.message : e);
+  }
+}
+/* ---- 小苗 · 本机数据技能 END ---- */
+
 /* ---- 统一模型调用层：换模型只改 MIAO.model / URL ---- */
-async function miaoCall(messages, opts){
+async function miaoCallRaw(messages, opts){
   opts = opts || {};
   if(!MIAO.key || !String(MIAO.key).trim()) throw new Error("no-key");
   const url = (MIAO.endpoint || GLM_URL);
@@ -4754,6 +5176,7 @@ async function miaoCall(messages, opts){
     max_tokens: opts.max_tokens || 256,
     stream: false
   };
+  if(opts.tools && opts.tools.length) body.tools = opts.tools;
   const r = await fetch(url, {
     method:"POST",
     headers:{"Authorization":"Bearer " + String(MIAO.key).trim(), "Content-Type":"application/json"},
@@ -4762,11 +5185,54 @@ async function miaoCall(messages, opts){
   const j = await r.json().catch(()=>({}));
   if(!r.ok){
     const msg = (j && j.error && (j.error.message || j.error.code)) || ("HTTP " + r.status);
-    throw new Error(String(msg));
+    const err = new Error(String(msg));
+    err.status = r.status;
+    throw err;
   }
-  const txt = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+  const msg = j && j.choices && j.choices[0] && j.choices[0].message;
+  if(!msg) throw new Error("empty");
+  return msg;
+}
+
+/* 只要文本的老接口（主动发言等） */
+async function miaoCall(messages, opts){
+  const msg = await miaoCallRaw(messages, opts);
+  const txt = msg && msg.content;
   if(!txt) throw new Error("empty");
   return String(txt).trim();
+}
+
+/* 深聊：带本机技能（GLM function calling），支持模型多轮查日记；模型/接口不支持 tools 时自动退回普通对话 */
+async function miaoChatReply(val, hist, sys){
+  const messages = [{role:"system", content:sys}].concat(hist).concat([{role:"user", content:val}]);
+  const tools = miaoToolsDef();
+  let toolsOn = true;
+  for(let round=0; round<4; round++){
+    let msg = null;
+    try{
+      msg = await miaoCallRaw(messages, {temperature:0.9, max_tokens:500, tools:toolsOn ? tools : null});
+    }catch(e){
+      const em = String((e && e.message) || "").toLowerCase();
+      if(toolsOn && (e.status === 400 || /tool|function|invalid|unsupported|not support|不支持|参数/.test(em))){
+        toolsOn = false; round--; continue;   /* 该模型不支持工具 → 去掉 tools 再发一次 */
+      }
+      throw e;
+    }
+    const calls = (msg && msg.tool_calls) || [];
+    if(toolsOn && calls.length){
+      calls.forEach((tc, idx) => { if(!tc.id) tc.id = "call_" + round + "_" + idx; });
+      messages.push({role:"assistant", content:(msg.content || ""), tool_calls:calls});
+      calls.forEach(tc => {
+        const fn = (tc && tc.function) || {};
+        const out = miaoRunSkill(fn.name, fn.arguments || "{}");
+        messages.push({role:"tool", tool_call_id:tc.id, content:out});
+      });
+      continue;
+    }
+    if(msg && msg.content) return String(msg.content).trim();
+    throw new Error("empty");
+  }
+  return await miaoCall(messages, {temperature:0.9, max_tokens:500});
 }
 
 /* ---- 文本裁剪：去掉引号包裹；limit>0 才截断（主动句 50 字截断，深聊传 0 不截断） ---- */
@@ -4935,11 +5401,11 @@ function openMiaoChat(){
     try{
       const ctx = miaoBuildContext();
       const hist = (MIAO.chats||[]).slice(-20).slice(0,-1).map(m=>({role:m.r==="u"?"user":"assistant", content:m.t}));
-      const messages = [{role:"system", content: miaoSystemPrompt() + "\n\n【当前上下文】\n" + ctx}]
-        .concat(hist)
-        .concat([{role:"user", content:val}]);
-      /* 深聊不截断，让小苗把话说完；长度主要由人格约束（≤150 字）+ max_tokens 兜底 */
-      let reply = miaoClean(await miaoCall(messages, {temperature:0.9, max_tokens:400}), 0);
+      /* 发请求前在本机解析问题里的日期/关键词，把全部历史日记里命中的原文附进上下文 */
+      const diaryCtx = miaoDiaryContext(val);
+      const sys = miaoSystemPrompt() + "\n\n【当前上下文】\n" + ctx + "\n\n" + diaryCtx;
+      /* 深聊不截断，让小苗把话说完；带本机技能工具，模型不支持时自动退回普通请求 */
+      let reply = miaoClean(await miaoChatReply(val, hist, sys), 0);
       if(!reply) reply = "嗯…我刚走神了，你再说一遍？";
       typing.remove();
       appendMsg("a", reply, Date.now());

@@ -1,24 +1,24 @@
 #!/bin/bash
 # 自律OS 本地构建脚本（适配当前环境）
-# 依赖：JDK 17+ / Android SDK（build-tools 33.0.2 与 platforms/android-33）
+# 依赖：JDK 17+ / Android SDK（自动选择已安装的最新 build-tools 与 platform）
 set -e
 
 # 注意：D8（build-tools 33.0.2）与 JDK 25 不兼容，构建须用 JDK 17。
 # 如需换 JDK，请修改下面这一行。
 export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}"
 export ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
-BT="$ANDROID_HOME/build-tools/33.0.2"
-AJ="$ANDROID_HOME/platforms/android-33/android.jar"
+BT="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)"
+AJ="$(ls "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -1)"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$SCRIPT_DIR"
 APP="$ROOT/安卓工程"
 BUILD="$ROOT/.build"
-OUT="${OUT:-$ROOT/dist/zilv-os-v1.7.4.apk}"
+OUT="${OUT:-$ROOT/dist/zilv-os-v1.7.6.apk}"
 KS="$APP/签名/selfdrive.jks"
 
-VER_CODE="${VER_CODE:-41}"
-VER_NAME="${VER_NAME:-1.7.4}"
+VER_CODE="${VER_CODE:-43}"
+VER_NAME="${VER_NAME:-1.7.6}"
 MIN_SDK=21
 # targetSdk 保持 32，各机型兼容性最稳。
 TGT_SDK=32
