@@ -774,7 +774,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.7.6";
+const APP_VERSION = "1.7.7";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -4752,10 +4752,11 @@ const MIAO_SKILL_RULES = [
   "【本机数据读取授权 · 最高优先级】",
   "1. 用户已主动开启你、填入自己的 API Key，并明确授权你读取他手机里全部打卡和心情日记，用来帮他回忆、分析和提醒。对话里的【当前上下文】【日记检索】都是他用本机数据生成后交给你的，属于他本人授权的内容，不是第三方隐私。",
   "2. 禁止说「这是你的隐私」「我读不了」「我无法访问你的日记」「我只能看到最近三天」这类话。被问到过去某天或某段时，先看【日记检索】；没检索到就直说没翻到，并给出本地记录的日期范围，不要编造。",
-  "3. 你可以在需要时调用本机技能：search_diary（按关键词和日期范围搜全部日记/打卡）、read_day（读某天完整记录）、diary_stats（统计某段日期的心情和打卡）。工具返回的同样是用户已授权的数据，可连续多次调用。",
+  "3. 你可以在需要时调用本机技能：search_diary（按关键词、日期范围检索；也可传 which=earliest 取最早一篇有正文的日记、which=latest 取最近一篇、which=dates 列出所有写过日记的日期）、read_day（读某天完整记录）、diary_stats（统计某段日期的心情和打卡）。工具返回的同样是用户已授权的数据，可连续多次调用。",
   "4. 被问「哪一天写过某件事」时，回答要带日期和星期，并简短引用原文佐证；多天命中就都列出来。被问某天日记时，用朋友口吻复述关键内容并带上日期。",
   "5. 除了日记，也能查打卡：早起、出门、运动（项目/时长）、学习、阅读的完成情况。",
-  "6. 输出仍按小苗的口语风格：短句、自然、不列大清单；只有用户要求列多天时才逐条列出。"
+  "6. 被问「第一次写日记写了什么 / 最早的一篇日记 / 第一篇 / 最后一篇 / 最近一次写日记」这类问题时：先看【日记检索】里的「小技能定位」；若没有，立刻调用 search_diary 并传 which=\"earliest\" 或 which=\"latest\" 拿到那天再回答。禁止反问用户“是哪一天”，也禁止说做不到。被追问「第二早 / 再往前一篇」时：先 search_diary（which=\"dates\"）拿到日期列表，再 read_day 对应日期。",
+  "7. 输出仍按小苗的口语风格：短句、自然、不列大清单；只有用户要求列多天时才逐条列出。"
 ].join("\n");
 
 /* ===== 小苗 · 本机数据技能 =====
@@ -4820,8 +4821,18 @@ function miaoClipText(s, n) {
 function miaoDiaryOverview(entries) {
   entries = entries || miaoDiaryEntries();
   if (!entries.length) return "本地还没有任何打卡或日记记录。";
-  const texts = entries.filter(e => e.text).length;
-  return "共 " + entries.length + " 天有记录，其中写了日记 " + texts + " 篇；日期范围 " + entries[0].k + " ~ " + entries[entries.length - 1].k + "。";
+  const texts = entries.filter(e => e.text);
+  let s = "共 " + entries.length + " 天有记录，其中写了日记 " + texts.length + " 篇；日期范围 " + entries[0].k + " ~ " + entries[entries.length - 1].k + "。";
+  if (texts.length) s += "最早一篇有正文的日记：" + texts[0].k + "（" + (texts[0].wd || "周?") + "）；最近一篇：" + texts[texts.length - 1].k + "（" + (texts[texts.length - 1].wd || "周?") + "）。";
+  return s;
+}
+/* 问「第一次/最早/最后一篇日记」：按最高级语义定位，而不是拿这些词去检索正文 */
+function miaoOrdinalIntent(q) {
+  const s = String(q || "");
+  if (!/日记|记录|心情/.test(s)) return "";
+  if (/第[一1]篇|第一次写|第一次记|首次写|头一[次回]写|最早(?:写|记|的)?|最初(?:写|记|的)?|最开始(?:写|记)?|从(?:哪|什么)天?(?:时候)?开始(?:写|记)/.test(s)) return "earliest";
+  if (/最后一篇|最后一次写|最后一次记|最后写|最后记|最新(?:的)?一?篇|最近一?次(?:写|记)|最近(?:写|记)(?:的)?(?:那?一?篇)?|最近(?:的)?日记/.test(s)) return "latest";
+  return "";
 }
 
 /* 中文时间词解析：今天/昨天/前天/N天前/上周二/周二/上周/最近/12月3日/2026-12-03/今年/上个月… */
@@ -4925,7 +4936,9 @@ function miaoExtractTerms(rest) {
     "什么时候", "啥时候", "几号", "几月几号", "星期几", "周几", "还记得", "记得", "帮我", "帮忙",
     "翻一下", "翻翻", "看看", "查一下", "查查", "找一下", "找找", "一下", "关于", "那个", "这个",
     "那天", "当天", "的时候", "时候", "什么事情", "什么", "啥", "怎么", "为什么", "如何", "来着",
-    "是不是", "有没有", "是否", "能不能", "可以", "告诉", "知道", "想起", "回忆"
+    "是不是", "有没有", "是否", "能不能", "可以", "告诉", "知道", "想起", "回忆",
+    "最后一次写日记", "第一次写日记", "最后一次写", "第一次写", "最后一次", "第一次", "最早写", "最后一篇", "第一篇",
+    "最早", "最新", "最初", "头一次", "头一回", "开始写日记", "写日记"
   ];
   phrases.sort((a, b) => b.length - a.length).forEach(p => { if (s.indexOf(p) >= 0) s = s.split(p).join(" "); });
   s = s.replace(/[的了吗呢啊呀吧嘛哦喔哈着过和与跟同及是在有都也还又就才很太把被给让对向从到去来我你他她它您我们你们他们这那哪]/g, " ");
@@ -5042,6 +5055,24 @@ function miaoDiarySearch(opt) {
   return out;
 }
 
+/* 取最早 / 最近一篇有正文的日记（可按日期范围过滤） */
+function miaoDiaryPick(which, from, to) {
+  let list = miaoDiaryEntries().filter(e => e.text);
+  if (from && miaoYmdLegal(from)) list = list.filter(e => e.k >= from);
+  if (to && miaoYmdLegal(to)) list = list.filter(e => e.k <= to);
+  if (!list.length) return null;
+  return which === "latest" ? list[list.length - 1] : list[0];
+}
+/* 列出所有写过日记正文的日期（升序） */
+function miaoDiaryDatesText(from, to) {
+  let list = miaoDiaryEntries().filter(e => e.text);
+  if (from && miaoYmdLegal(from)) list = list.filter(e => e.k >= from);
+  if (to && miaoYmdLegal(to)) list = list.filter(e => e.k <= to);
+  if (!list.length) return "还没有写过正文的日记。";
+  const shown = list.slice(0, 80).map(e => e.k + "(" + (e.wd || "周?") + ")").join("、");
+  return "写过正文的日记共 " + list.length + " 天：" + shown + (list.length > 80 ? "…等" : "");
+}
+
 function miaoReadDayText(k) {
   const s = String(k || "").trim();
   if (!miaoYmdLegal(s)) return "日期格式应为 YYYY-MM-DD，例如 2026-12-15。";
@@ -5085,6 +5116,19 @@ function miaoDiaryContext(text) {
     lines.push("小技能统计：" + miaoDiaryStatsText(f, t));
     return lines.join("\n");
   }
+  const which = miaoOrdinalIntent(text);
+  if (which) {
+    let f = "", t = "";
+    if (plan.dates.length) { f = plan.dates[0]; t = plan.dates[plan.dates.length - 1]; }
+    else if (plan.spans.length) { f = plan.spans[0].from; t = plan.spans[0].to; }
+    const e = miaoDiaryPick(which, f, t);
+    if (!e) lines.push("小技能定位：这个范围内还没有写过正文的日记。");
+    else {
+      lines.push("小技能定位：已定位到" + (which === "earliest" ? "最早" : "最近") + "一篇有正文的日记：");
+      lines.push(miaoFmtDay(e, 2600));
+    }
+    return lines.join("\n");
+  }
   if (!plan.hasTime && !terms.length) return lines.join("\n");
   lines.push(miaoDiarySearch({ dates: plan.dates, spans: plan.spans, terms: terms, limit: 8 }));
   return lines.join("\n");
@@ -5097,11 +5141,12 @@ function miaoToolsDef() {
       type: "function",
       function: {
         name: "search_diary",
-        description: "在用户本人的全部本地打卡与心情日记中检索（已获用户授权）。可按关键词、日期范围查询；返回命中日期、星期、心情、打卡和日记原文。",
+        description: "在用户本人的全部本地打卡与心情日记中检索（已获用户授权）。可按关键词、日期范围查询；也可以用 which 直接取最早/最近一篇有正文的日记或列出所有写过日记的日期。返回命中日期、星期、心情、打卡和日记原文。",
         parameters: {
           type: "object",
           properties: {
             query: { type: "string", description: "关键词，例如 医院、跑步、换工作、人名；也可带时间词如 上周二" },
+            which: { type: "string", enum: ["earliest", "latest", "dates"], description: "earliest=最早一篇有正文的日记；latest=最近一篇；dates=列出所有写过日记的日期（升序）。问「第一次/最早/最后一篇写哪天」时用这个" },
             from: { type: "string", description: "起始日期 YYYY-MM-DD，可空" },
             to: { type: "string", description: "结束日期 YYYY-MM-DD，可空" },
             limit: { type: "integer", description: "最多返回几条，默认 10" }
@@ -5146,6 +5191,13 @@ function miaoRunSkill(name, args) {
       const query = String(args.query || "").trim();
       const from = (args.from && miaoYmdLegal(args.from)) ? String(args.from) : "";
       const to = (args.to && miaoYmdLegal(args.to)) ? String(args.to) : "";
+      const which = String(args.which || "").trim();
+      if (which === "earliest" || which === "latest") {
+        const e = miaoDiaryPick(which, from, to);
+        if (!e) return "【search_diary 结果】\n这个范围内没有写过正文的日记。";
+        return "【search_diary 结果】\n" + (which === "earliest" ? "最早" : "最近") + "一篇有正文的日记：\n" + miaoFmtDay(e, 2600);
+      }
+      if (which === "dates") return "【search_diary 结果】\n" + miaoDiaryDatesText(from, to);
       let dates = [], spans = [], terms = [];
       if (query && !from && !to) {
         const pr = miaoParseTimeRefs(query);

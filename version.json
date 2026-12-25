@@ -1,7 +1,7 @@
 {
-  "version": "1.7.6",
-  "versionCode": 43,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.7.6.apk",
-  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/dist/zilv-os-v1.7.6.apk",
-  "notes": "v1.7.6：小苗新增「本机数据技能」——发消息前在本机解析日期和关键词，检索全部历史打卡与心情日记，把相关原文一起交给模型；同时接入 GLM function calling，模型可自己调用 search_diary / read_day / diary_stats 连续查（并支持「再往前一天」这类追问），模型不支持工具时自动回退普通对话。系统提示明确用户已授权，不再以隐私为由拒绝；明确回答「上周二写了什么」「之前提到某某是哪天」。发送近况和命中片段，不传照片。"
+  "version": "1.7.7",
+  "versionCode": 44,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.7.7.apk",
+  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/dist/zilv-os-v1.7.7.apk",
+  "notes": "v1.7.7：小苗支持“第一次 / 最早 / 最后一篇 / 最近一次写日记”这类问法——本机直接定位最早或最近一篇有正文的日记再回答，不再把“第一次”当关键词搜，也不用你告诉它日期；search_diary 工具新增 which=earliest/latest/dates，可查最早、最近或全部有日记的日期（支持“第二早”这类追问）；日记库概览也会附带最早/最近一篇的日期。"
 }
