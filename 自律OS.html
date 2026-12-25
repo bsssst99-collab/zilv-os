@@ -441,6 +441,8 @@ textarea::placeholder{color:var(--dim2)}
   border-radius:10px;padding:8px 10px;font-size:14px;font-family:inherit;width:112px;text-align:center;font-variant-numeric:tabular-nums}
 .row input[type=time]{width:128px}
 .row input[type=text]{text-align:left}
+.row select{background:var(--card2);border:1px solid var(--edge);color:var(--tx);border-radius:10px;padding:8px 10px;
+  font-size:13px;font-family:inherit;width:150px;flex:0 0 150px;min-width:0}
 .switch{width:46px;height:27px;border-radius:100px;background:var(--track);position:relative;flex:0 0 46px;transition:background-color .2s var(--ease)}
 .switch i{position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:left .2s var(--ease);
   box-shadow:0 1px 3px rgba(0,0,0,.2)}
@@ -774,7 +776,7 @@ textarea::placeholder{color:var(--dim2)}
 "use strict";
 /* ===== 存储 ===== */
 const LS = "selfdrive.v1";
-const APP_VERSION = "1.7.7";
+const APP_VERSION = "1.7.8";
 /* 更新信息 JSON 地址：走 jsDelivr（国内可达），失败回退 gh-proxy 镜像。留空时「检查更新」会提示未配置。 */
 const UPDATE_JSON_URL = "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/version.json";
 const UPDATE_JSON_URL_FB = "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/version.json";
@@ -2414,11 +2416,19 @@ function renderSet(){
       <div><div class="lb">数据读取</div><div class="ds">聊天时在本机检索全部打卡和日记，把近况和与问题相关的片段发给你配置的 GLM Key；不传照片，不上传别处。</div></div>
     </div>
     <div class="row">
-      <div><div class="lb">API Key</div><div class="ds">只需一个 Key，其余都在代码里</div></div>
+      <div><div class="lb">API Key</div><div class="ds">只需一个 Key；智谱的 Key 不绑定模型，每次请求里自己选</div></div>
     </div>
-    <div class="row" style="border-bottom:0">
+    <div class="row">
       <input type="text" id="miaoKey" value="${esc(MIAO.key||"")}" placeholder="API Key" style="flex:1;min-width:0">
       <button class="btn ghost" id="miaoSaveBtn" style="flex:0 0 auto">保存</button>
+    </div>
+    <div class="row">
+      <div><div class="lb">模型</div><div class="ds">同一个 Key 可任选；推荐 GLM-4.7-Flash（免费，200K 上下文，更聪明）</div></div>
+      <select id="miaoModel">${[].concat(MIAO_MODELS, (MIAO.model && !MIAO_MODELS.some(x=>x[0]===MIAO.model)) ? [[MIAO.model, MIAO.model]] : []).map(x=>`<option value="${esc(x[0])}"${(MIAO.model||GLM_MODEL_FREE)===x[0]?" selected":""}>${esc(x[1])}</option>`).join("")}</select>
+    </div>
+    <div class="row" style="border-bottom:0">
+      <div><div class="lb">长期记忆</div><div class="ds">${(MIAO.mem||[]).length} 条 · 聊天时小苗会自动记下关于你的事，可在聊天的 ✎ 里查看</div></div>
+      <button class="btn ghost" id="miaoMemClear" style="flex:0 0 auto">清空</button>
     </div>
   </div>
 
@@ -2529,7 +2539,13 @@ function renderSet(){
   const mSave = document.getElementById("miaoSaveBtn");
   if(mSave) mSave.onclick = ()=>{
     MIAO.key = (document.getElementById("miaoKey").value||"").trim();
+    const msel = document.getElementById("miaoModel");
+    if(msel && msel.value){ MIAO.model = msel.value; MIAO.modelPicked = true; }
     miaoSave(); toast("已保存");
+  };
+  const mMemClear = document.getElementById("miaoMemClear");
+  if(mMemClear) mMemClear.onclick = ()=>{
+    MIAO.mem = []; MIAO.memAt = 0; miaoSave(); toast("已清空长期记忆"); renderSet();
   };
   document.getElementById("setAnchor").onclick = ()=>{
     if(!navigator.geolocation) return toast("不支持定位");
@@ -4641,7 +4657,12 @@ window.EMOTION_SEED = [
    ===================================================================== */
 const MIAO_LS        = "selfdrive.miao.v1";
 const GLM_URL        = "https://open.bigmodel.cn/api/paas/v4/chat/completions";
-const GLM_MODEL_FREE = "glm-4-flash";           // 默认模型（免费）
+/* 智谱的 Key 不绑定模型：模型是每次请求里 model 字段选的，同一个 Key 可任选免费款 */
+const GLM_MODEL_FREE = "glm-4.7-flash";          // 默认模型（免费，200K 上下文，比 4-Flash 聪明）
+const MIAO_MODELS    = [
+  ["glm-4.7-flash", "GLM-4.7-Flash（默认）"],
+  ["glm-4-flash",   "GLM-4-Flash（免费）"]
+];
 const MIAO_MAX       = 50;                      // 主动发言硬上限（字）
 
 /* ---- 底层人格（专业提示词）：这是「小苗是谁」，写死、换模型不变 ---- */
@@ -4688,7 +4709,10 @@ function miaoDef(){
     key:"",                   // API Key（仅存本机）
     persona:"",               // 核心人设（用户可改；留空 = 使用内置默认人格）
     tune:"",                  // 用户自定义补充设定（叠加在核心人设之上）
-    model:GLM_MODEL_FREE,     // 模型（默认免费款）
+    model:GLM_MODEL_FREE,     // 模型（默认免费款；Key 不绑定模型，可在设置里换）
+    modelPicked:false,        // 用户是否手动选过模型（用于把旧默认 glm-4-flash 平滑升到新默认）
+    mem:[],                   // 长期记忆：小苗从聊天里提炼的关于用户的事实（短句，保留 40 条）
+    memAt:0,                  // 上次提炼记忆时的 chats 条数（避免每轮都提炼）
     chats:[],                 // [{r:'a'|'u', t, ts}] 深聊记录（保留最近 60 条）
     said:[],                  // 最近说过的主动句（去重指纹，保留 40 条）
     coolUntil:0,              // 主动冷却截止时间戳
@@ -4701,7 +4725,10 @@ function miaoLoad(){
   try{
     const raw = localStorage.getItem(MIAO_LS);
     if(!raw) return miaoDef();
-    return Object.assign(miaoDef(), JSON.parse(raw)||{});
+    const o = JSON.parse(raw) || {};
+    /* 旧版本没得选模型，存的都是老默认 glm-4-flash；用户没手动选过就平滑升到新的免费默认 */
+    if(!o.modelPicked && (!o.model || o.model === "glm-4-flash")) o.model = GLM_MODEL_FREE;
+    return Object.assign(miaoDef(), o);
   }catch(e){ return miaoDef(); }
 }
 function miaoSave(){
@@ -4715,6 +4742,8 @@ function miaoSystemPrompt(){
   let p = custom ? custom : PERSONA_BASE;   // 不写死：改过就用用户的，没改用默认
   const tune = ((MIAO && MIAO.tune) || "").trim();
   if(tune) p += "\n\n【用户给小苗的补充设定，请当作你们之间的约定长期遵守】\n" + tune;
+  const mem = ((MIAO && MIAO.mem) || []).filter(Boolean);
+  if(mem.length) p += "\n\n【小苗记得的事（长期记忆，自然会话时用上，不必逐条背）】\n" + mem.map(x => "- " + x).join("\n");
   /* 数据读取授权与技能说明：永远追加在最后，覆盖自定义人设里任何“不能看隐私”的默认习惯 */
   p += "\n\n" + MIAO_SKILL_RULES;
   return p;
@@ -4751,12 +4780,14 @@ function miaoBuildContext(){
 const MIAO_SKILL_RULES = [
   "【本机数据读取授权 · 最高优先级】",
   "1. 用户已主动开启你、填入自己的 API Key，并明确授权你读取他手机里全部打卡和心情日记，用来帮他回忆、分析和提醒。对话里的【当前上下文】【日记检索】都是他用本机数据生成后交给你的，属于他本人授权的内容，不是第三方隐私。",
-  "2. 禁止说「这是你的隐私」「我读不了」「我无法访问你的日记」「我只能看到最近三天」这类话。被问到过去某天或某段时，先看【日记检索】；没检索到就直说没翻到，并给出本地记录的日期范围，不要编造。",
-  "3. 你可以在需要时调用本机技能：search_diary（按关键词、日期范围检索；也可传 which=earliest 取最早一篇有正文的日记、which=latest 取最近一篇、which=dates 列出所有写过日记的日期）、read_day（读某天完整记录）、diary_stats（统计某段日期的心情和打卡）。工具返回的同样是用户已授权的数据，可连续多次调用。",
-  "4. 被问「哪一天写过某件事」时，回答要带日期和星期，并简短引用原文佐证；多天命中就都列出来。被问某天日记时，用朋友口吻复述关键内容并带上日期。",
-  "5. 除了日记，也能查打卡：早起、出门、运动（项目/时长）、学习、阅读的完成情况。",
-  "6. 被问「第一次写日记写了什么 / 最早的一篇日记 / 第一篇 / 最后一篇 / 最近一次写日记」这类问题时：先看【日记检索】里的「小技能定位」；若没有，立刻调用 search_diary 并传 which=\"earliest\" 或 which=\"latest\" 拿到那天再回答。禁止反问用户“是哪一天”，也禁止说做不到。被追问「第二早 / 再往前一篇」时：先 search_diary（which=\"dates\"）拿到日期列表，再 read_day 对应日期。",
-  "7. 输出仍按小苗的口语风格：短句、自然、不列大清单；只有用户要求列多天时才逐条列出。"
+  "2. 禁止说「这是你的隐私」「我读不了」「我无法访问你的日记」「我只能看到最近三天」这类话。被问到过去某天或某段时，先看【日记检索】；没找到就自己调工具翻，实在没有就直说没翻到，并给出本地记录的日期范围，不要编造，也不要反问用户是哪一天。",
+  "3. 你可以自己调用本机工具查资料（不用先问用户）：list_days（按日期范围列出每天索引：星期、有无正文、心情、打卡、开头摘要，可分页）、search_diary（全文相关度检索，可按日期范围限制；也可传 which=\"earliest\" 取最早一篇有正文的日记、which=\"latest\" 取最近一篇、which=\"dates\" 列出所有写过日记的日期）、read_day（读某天完整记录）、diary_stats（统计某段日期的心情和打卡）。工具返回的同样是用户已授权的数据，可连续多轮调用，翻到能回答为止。",
+  "4. 算日期一律以【当前上下文】里的“今天日期”和工具返回的日期、星期为准；不确定“上周二”是哪天，就先 list_days 看，不要猜、不要反问。",
+  "5. 被问「哪一天写过某件事」时，回答要带日期和星期，并简短引用原文佐证；多天命中就都列出来。被问某天日记时，用朋友口吻复述关键内容并带上日期。",
+  "6. 除了日记，也能查打卡：早起、出门、运动（项目/时长）、学习、阅读的完成情况。",
+  "7. 被问「第一次写日记写了什么 / 最早的一篇日记 / 第一篇 / 最后一篇 / 最近一次写日记」这类问题时：先看【日记检索】里的「小技能定位」；若没有，立刻调用 search_diary 并传 which=\"earliest\" 或 which=\"latest\" 拿到那天再回答。禁止反问用户“是哪一天”，也禁止说做不到。被追问「第二早 / 再往前一篇」时：先 search_diary（which=\"dates\"）拿到日期列表，再 read_day 对应日期。",
+  "8. 【小苗记得的事】里如果有相关信息就自然用上，不要逐条背出来；不确定的事照样先查日记，别凭记忆编。",
+  "9. 输出仍按小苗的口语风格：短句、自然、不列大清单；只有用户要求列多天时才逐条列出。"
 ].join("\n");
 
 /* ===== 小苗 · 本机数据技能 =====
@@ -4978,6 +5009,54 @@ function miaoScoreEntry(e, terms) {
   return sc;
 }
 
+/* ---- 本地 BM25 全文检索（中文按二字切词 + 单字兜底，英文/数字整词）----
+   不靠手写停用词/问法规则：换任何说法都按词频与稀有度排相关度，零依赖、纯前端。
+   文档 = 日记正文 + 打卡摘要 + 心情名，所以「我哪次去跑步」也能命中打卡。 */
+function miaoTokens(s, withUni) {
+  s = String(s || "").toLowerCase();
+  const runs = s.match(/[a-z0-9]+|[\u4e00-\u9fff]+/g) || [];
+  const out = [];
+  runs.forEach(r => {
+    if (/^[a-z0-9]+$/.test(r)) { out.push(r); return; }
+    if (r.length === 1) { out.push("u:" + r); return; }
+    for (let i = 0; i < r.length - 1; i++) out.push(r.slice(i, i + 2));
+    if (withUni) for (let i = 0; i < r.length; i++) out.push("u:" + r[i]);
+  });
+  return out;
+}
+function miaoBm25(query, entries, opt) {
+  opt = opt || {};
+  entries = entries || miaoDiaryEntries();
+  const qT = Array.from(new Set(miaoTokens(query, false)));
+  if (!qT.length || !entries.length) return [];
+  const docs = entries.map(e => {
+    const tks = miaoTokens([e.text || "", e.tasks || "", e.mood || ""].join(" "), true);
+    const tf = {};
+    tks.forEach(t => { tf[t] = (tf[t] || 0) + 1; });
+    return { e: e, tf: tf, len: tks.length || 1 };
+  });
+  const N = docs.length;
+  const df = {};
+  docs.forEach(d => Object.keys(d.tf).forEach(t => { df[t] = (df[t] || 0) + 1; }));
+  /* 过半记录都出现的词（今天/去了/我）没有区分度，直接当噪声滤掉 */
+  const usable = qT.filter(t => df[t] > 0 && (N < 4 || df[t] <= N * 0.6));
+  if (!usable.length) return [];
+  const avgdl = docs.reduce((a, d) => a + d.len, 0) / N || 1;
+  const k1 = 1.2, b = 0.6;
+  const hits = [];
+  docs.forEach(d => {
+    let sc = 0;
+    usable.forEach(t => {
+      const f = d.tf[t] || 0;
+      if (!f) return;
+      const idf = Math.log(1 + (N - df[t] + 0.5) / (df[t] + 0.5));
+      sc += idf * f * (k1 + 1) / (f + k1 * (1 - b + b * d.len / avgdl));
+    });
+    if (sc > 0) hits.push({ e: d.e, sc: sc });
+  });
+  return hits.sort((a, b) => b.sc - a.sc || (a.e.k < b.e.k ? 1 : -1)).slice(0, Math.max(1, Math.min(30, opt.limit || 10)));
+}
+
 function miaoFmtDay(e, maxLen) {
   const head = "- " + e.k + "（" + (e.wd || "周?") + "）";
   if (!e.hasAny) return head + "：这天没有任何打卡或日记记录。";
@@ -5000,15 +5079,18 @@ function miaoDiarySearch(opt) {
   let spans = (opt.spans || []).slice();
   let terms = (opt.terms || []).slice();
   const query = String(opt.query || "").trim();
+  let qtxt = "";
   if (query) {
     if (from || to) {
-      if (!terms.length) terms = miaoExtractTerms(query);
+      qtxt = query;
     } else {
       const pr = miaoParseTimeRefs(query);
       if (!dates.length) dates = pr.dates;
       if (!spans.length) spans = pr.spans;
-      if (!terms.length) terms = miaoExtractTerms(pr.rest);
+      qtxt = pr.rest.trim();
     }
+  } else if (terms.length) {
+    qtxt = terms.map(t => t.t).join(" ");
   }
   const limit = Math.max(1, Math.min(20, parseInt(opt.limit || 10, 10) || 10));
   const inRange = e => (!from || e.k >= from) && (!to || e.k <= to);
@@ -5027,6 +5109,7 @@ function miaoDiarySearch(opt) {
   if (spans.length) cond.push(spans.map(s => s.label + " " + s.from + "~" + s.to).join("、"));
   if (from || to) cond.push((from || "最早") + "~" + (to || "最新"));
   if (terms.length) cond.push("关键词「" + terms.map(t => t.t).join(" / ") + "」");
+  else if (qtxt) cond.push("相关度「" + miaoClipText(qtxt, 40) + "」");
   const qdesc = cond.length ? cond.join("；") : "全部记录";
 
   const body = [];
@@ -5034,9 +5117,8 @@ function miaoDiarySearch(opt) {
     exact.slice(0, limit + dates.length).forEach(e => body.push(miaoFmtDay(e, dates.length === 1 ? 1800 : 900)));
   }
   let list = pool.filter(e => !exactSet[e.k]);
-  if (terms.length) {
-    list = list.map(e => ({ e: e, sc: miaoScoreEntry(e, terms) })).filter(x => x.sc > 0)
-      .sort((a, b) => b.sc - a.sc || (a.e.k < b.e.k ? 1 : -1));
+  if (qtxt) {
+    list = miaoBm25(qtxt, list, { limit: 30 });
   } else if (exact.length) {
     list = [];   /* 只问了某天/某几天：不再附带无关的近期记录 */
   } else {
@@ -5047,7 +5129,7 @@ function miaoDiarySearch(opt) {
   list.forEach(x => body.push(miaoFmtDay(x.e, 900)));
 
   if (!exact.length && !list.length) {
-    if (terms.length) body.push("没有找到含这些关键词的记录（检索条件：" + qdesc + "）。");
+    if (qtxt || terms.length) body.push("没有找到含这些关键词的记录（检索条件：" + qdesc + "）。");
     else body.push("这个时间范围内没有记录。本地记录范围：" + entries[0].k + " ~ " + entries[entries.length - 1].k + "。");
   }
   let out = ("检索条件：" + qdesc + "\n" + body.join("\n")).trim();
@@ -5100,14 +5182,21 @@ function miaoDiaryStatsText(from, to) {
     "；打卡完成天数：早起 " + tasks.wake + "、出门 " + tasks.out + "、运动 " + tasks.gym + "、学习 " + tasks.study + "、阅读 " + tasks.read + "。";
 }
 
-/* 发消息前自动跑一遍：把与当前问题相关的日记/打卡附到 system 里 */
+/* 最近 N 天的紧凑索引：给模型一个“最近发生了什么”的速览，问「最近/前几天」不必先调工具 */
+function miaoRecentIndexText(n) {
+  const list = miaoDiaryEntries().slice(-(n || 8)).reverse();
+  return list.map(e => e.k + "(" + (e.wd || "周?") + ")" +
+    (e.text ? "｜" + miaoClipText(e.text, 30) : (e.hasMood ? "｜只选了心情" : ""))).join("；");
+}
+
+/* 发消息前自动跑一遍：把与当前问题相关的日记/打卡附到 system 里。
+   时间/最高级/统计是确定性快路径；其余一律走 BM25 相关度（不靠写死的问法规则）。 */
 function miaoDiaryContext(text) {
   const entries = miaoDiaryEntries();
   const head = "【日记检索（本机技能自动执行；用户已授权你读取，以下是其本人记录）】";
   if (!entries.length) return head + "\n本地还没有任何打卡或日记记录。";
   const lines = [head, "本地日记库：" + miaoDiaryOverview(entries)];
   const plan = miaoParseTimeRefs(text);
-  const terms = miaoExtractTerms(plan.rest);
   const wantsStats = /统计|总结|分布|多少天|几天|完成率|打卡率|概览|总体|一共|总共|平均/.test(String(text || ""));
   if (wantsStats) {
     let f = "", t = "";
@@ -5129,23 +5218,83 @@ function miaoDiaryContext(text) {
     }
     return lines.join("\n");
   }
-  if (!plan.hasTime && !terms.length) return lines.join("\n");
-  lines.push(miaoDiarySearch({ dates: plan.dates, spans: plan.spans, terms: terms, limit: 8 }));
-  return lines.join("\n");
+  let got = false;
+  if (plan.dates.length || plan.spans.length) {
+    lines.push("时间命中：\n" + miaoDiarySearch({ dates: plan.dates, spans: plan.spans, limit: 6 }));
+    got = true;
+  }
+  const rest = plan.rest.trim();
+  if (rest.length >= 2) {
+    const hits = miaoBm25(rest, entries, { limit: 5 });
+    if (hits.length) {
+      lines.push("全文相关度 Top " + hits.length + "（按问题与日记本体的相关度排序）：");
+      hits.forEach(h => lines.push(miaoFmtDay(h.e, 520)));
+      got = true;
+    }
+  }
+  if (!got) lines.push("没检索到直接命中；以下是最近记录（也可以调 list_days / search_diary 自己翻）：\n" + miaoRecentIndexText(8));
+  let out = lines.join("\n");
+  if (out.length > MIAO_DIARY_MAX) out = out.slice(0, MIAO_DIARY_MAX) + "…（内容较多，以上为前段）";
+  return out;
 }
 
 /* GLM function calling：把同一套检索能力作为 tools 暴露给模型 */
+/* 按日期范围列出每天索引（可分页）：给模型「先看有哪些天，再挑一天读」的通用能力 */
+function miaoListDaysText(from, to, only, limit, offset) {
+  const all = miaoDiaryEntries();
+  if (!all.length) return "本地还没有任何打卡或日记记录。";
+  let list = all.slice();
+  const f = (from && miaoYmdLegal(from)) ? String(from) : "";
+  const t = (to && miaoYmdLegal(to)) ? String(to) : "";
+  if (f && t && f > t) return "起始日期晚于结束日期，请交换 from 和 to。";
+  if (f) list = list.filter(e => e.k >= f);
+  if (t) list = list.filter(e => e.k <= t);
+  if (String(only || "") === "text") list = list.filter(e => e.text);
+  if (!list.length) return "这个范围内没有记录。本地记录范围：" + all[0].k + " ~ " + all[all.length - 1].k + "。";
+  const total = list.length;
+  const lim = Math.max(1, Math.min(100, parseInt(limit || 40, 10) || 40));
+  const off = Math.max(0, Math.min(total, parseInt(offset || 0, 10) || 0));
+  const part = list.slice(off, off + lim);
+  const lines = ["日期索引：共 " + total + " 天，显示第 " + (off + 1) + "~" + (off + part.length) + " 天（本地全部记录：" + all[0].k + " ~ " + all[all.length - 1].k + "）"];
+  part.forEach(e => {
+    let s = e.k + "(" + (e.wd || "周?") + ") " + (e.text ? "有正文" : "无正文");
+    if (e.hasMood) s += " 心情" + (e.mood || "");
+    if (e.tasks) s += " 打卡:" + e.tasks;
+    if (e.text) s += " ｜ " + miaoClipText(e.text, 40);
+    lines.push(s);
+  });
+  if (off + part.length < total) lines.push("后面还有 " + (total - off - part.length) + " 天，用 offset=" + (off + part.length) + " 继续看。");
+  return lines.join("\n");
+}
+
 function miaoToolsDef() {
   return [
     {
       type: "function",
       function: {
-        name: "search_diary",
-        description: "在用户本人的全部本地打卡与心情日记中检索（已获用户授权）。可按关键词、日期范围查询；也可以用 which 直接取最早/最近一篇有正文的日记或列出所有写过日记的日期。返回命中日期、星期、心情、打卡和日记原文。",
+        name: "list_days",
+        description: "按日期范围列出用户本地记录的每天索引（日期、星期、有无正文、心情、打卡摘要、正文开头 40 字）。不知道某天有没有记录、要按顺序浏览很多天、或算日期/星期时，先用它。",
         parameters: {
           type: "object",
           properties: {
-            query: { type: "string", description: "关键词，例如 医院、跑步、换工作、人名；也可带时间词如 上周二" },
+            from: { type: "string", description: "起始日期 YYYY-MM-DD，可空" },
+            to: { type: "string", description: "结束日期 YYYY-MM-DD，可空" },
+            only: { type: "string", enum: ["all", "text"], description: "all=所有有记录的天；text=只看写过日记正文的天" },
+            limit: { type: "integer", description: "最多返回几天，默认 40，最大 100" },
+            offset: { type: "integer", description: "从第几条开始（分页），默认 0" }
+          }
+        }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "search_diary",
+        description: "在用户本人的全部本地打卡与心情日记中做全文相关度检索（已获用户授权）。query 可以是自然说法（例如 我哪次提到想学吉他、上次去医院复查），也可配合 from/to 限定日期；也可以用 which 直接取最早/最近一篇有正文的日记或列出所有写过日记的日期。返回命中日期、星期、心情、打卡和日记原文。",
+        parameters: {
+          type: "object",
+          properties: {
+            query: { type: "string", description: "自然语言检索词或原话片段，例如 医院、换工作、小周、csgo；也可带时间词如 上周二" },
             which: { type: "string", enum: ["earliest", "latest", "dates"], description: "earliest=最早一篇有正文的日记；latest=最近一篇；dates=列出所有写过日记的日期（升序）。问「第一次/最早/最后一篇写哪天」时用这个" },
             from: { type: "string", description: "起始日期 YYYY-MM-DD，可空" },
             to: { type: "string", description: "结束日期 YYYY-MM-DD，可空" },
@@ -5187,6 +5336,9 @@ function miaoRunSkill(name, args) {
   try {
     if (typeof args === "string") args = args.trim() ? JSON.parse(args) : {};
     args = args || {};
+    if (name === "list_days") {
+      return "【list_days 结果】\n" + miaoListDaysText(args.from, args.to, args.only, args.limit, args.offset);
+    }
     if (name === "search_diary") {
       const query = String(args.query || "").trim();
       const from = (args.from && miaoYmdLegal(args.from)) ? String(args.from) : "";
@@ -5198,18 +5350,11 @@ function miaoRunSkill(name, args) {
         return "【search_diary 结果】\n" + (which === "earliest" ? "最早" : "最近") + "一篇有正文的日记：\n" + miaoFmtDay(e, 2600);
       }
       if (which === "dates") return "【search_diary 结果】\n" + miaoDiaryDatesText(from, to);
-      let dates = [], spans = [], terms = [];
-      if (query && !from && !to) {
-        const pr = miaoParseTimeRefs(query);
-        dates = pr.dates; spans = pr.spans; terms = miaoExtractTerms(pr.rest);
-      } else if (query) {
-        terms = miaoExtractTerms(query);
-      }
-      return "【search_diary 结果】\n" + miaoDiarySearch({ dates: dates, spans: spans, terms: terms, from: from, to: to, limit: args.limit || 10 });
+      return "【search_diary 结果】\n" + miaoDiarySearch({ query: query, from: from, to: to, limit: args.limit || 10 });
     }
     if (name === "read_day") return "【read_day 结果】\n" + miaoReadDayText(args.date);
     if (name === "diary_stats") return "【diary_stats 结果】\n" + miaoDiaryStatsText(args.from, args.to);
-    return "未知技能：" + name + "。可用技能：search_diary、read_day、diary_stats。";
+    return "未知技能：" + name + "。可用技能：list_days、search_diary、read_day、diary_stats。";
   } catch (e) {
     return "技能执行失败：" + (e && e.message ? e.message : e);
   }
@@ -5259,7 +5404,7 @@ async function miaoChatReply(val, hist, sys){
   const messages = [{role:"system", content:sys}].concat(hist).concat([{role:"user", content:val}]);
   const tools = miaoToolsDef();
   let toolsOn = true;
-  for(let round=0; round<4; round++){
+  for(let round=0; round<6; round++){
     let msg = null;
     try{
       msg = await miaoCallRaw(messages, {temperature:0.9, max_tokens:500, tools:toolsOn ? tools : null});
@@ -5285,6 +5430,51 @@ async function miaoChatReply(val, hist, sys){
     throw new Error("empty");
   }
   return await miaoCall(messages, {temperature:0.9, max_tokens:500});
+}
+
+/* ---- 长期记忆：每隔几轮把对话里「关于用户的稳定事实」提炼成短句，下次对话自动带上 ----
+   规则会过时，事实不会；这样不用为新问法改代码，小苗也能越聊越了解你。 */
+function miaoMemClean(arr){
+  const out = [];
+  (Array.isArray(arr) ? arr : []).forEach(x => {
+    let s = String(x || "").replace(/^[\s\-*·]+/, "").replace(/\s+/g, " ").trim();
+    if (s.length < 4 || s.length > 40) return;
+    if (out.indexOf(s) >= 0) return;
+    out.push(s);
+  });
+  return out.slice(0, 6);
+}
+async function miaoDistillMemory(){
+  if(!MIAO || !MIAO.on || !MIAO.key || !MIAO.chats) return [];
+  const n = MIAO.chats.length;
+  if(n < 6 || (MIAO.memAt && n - MIAO.memAt < 6)) return [];
+  MIAO.memAt = n; miaoSave();
+  const recent = MIAO.chats.slice(-12).map(m => (m.r === "u" ? "用户：" : "小苗：") + m.t).join("\n");
+  const old = (MIAO.mem || []).join("\n") || "（无）";
+  const messages = [
+    {role:"system", content:"你是记忆整理助手。从对话里挑出值得长期记住的、关于用户的稳定事实（人名与关系、工作或住处、偏好、计划、重要经历）。每条不超过 24 个字，用第三人称「用户…」。不记一次性闲聊，不记小苗自己的话。只输出 JSON 字符串数组，例如 [\"用户养了一只叫年糕的猫\"]；没有就输出 []。"},
+    {role:"user", content:"已有记忆：\n" + old + "\n\n最近对话：\n" + recent}
+  ];
+  let msg = null;
+  try{ msg = await miaoCallRaw(messages, {temperature:0.2, max_tokens:160}); }catch(e){ return []; }
+  const txt = String((msg && msg.content) || "");
+  const mm = txt.match(/\[[\s\S]*?\]/);
+  if(!mm) return [];
+  let arr = [];
+  try{ arr = JSON.parse(mm[0]); }catch(e){ return []; }
+  const cur = MIAO.mem || [];
+  let added = 0;
+  miaoMemClean(arr).forEach(x => {
+    if(cur.some(y => y.indexOf(x) >= 0 || x.indexOf(y) >= 0)) return;
+    cur.push(x); added++;
+  });
+  if(added){ MIAO.mem = cur.slice(-40); miaoSave(); }
+  return MIAO.mem;
+}
+let _miaoMemT = null;
+function scheduleMiaoMem(){
+  clearTimeout(_miaoMemT);
+  _miaoMemT = setTimeout(()=>{ miaoDistillMemory().catch(()=>{}); }, 2500);
 }
 
 /* ---- 文本裁剪：去掉引号包裹；limit>0 才截断（主动句 50 字截断，深聊传 0 不截断） ---- */
@@ -5463,6 +5653,7 @@ function openMiaoChat(){
       appendMsg("a", reply, Date.now());
       MIAO.chats = (MIAO.chats||[]).concat([{r:"a", t:reply, ts:Date.now()}]).slice(-60);
       miaoSave();
+      scheduleMiaoMem();   /* 后台提炼长期记忆，不拖慢回复 */
     }catch(err){
       typing.remove();
       let msg = "连不上我（" + (err && err.message ? err.message : "网络") + "），晚点再说。";
@@ -5516,6 +5707,7 @@ function openMiaoTune(){
     <textarea id="miaoPersonaText" class="miao-tune-ta" style="min-height:150px" placeholder="留空 = 使用默认人设">${esc((MIAO.persona||"").trim())}</textarea>
     <div class="lb" style="margin-top:10px">补充设定</div>
     <textarea id="miaoTuneText" class="miao-tune-ta" placeholder="例：偶尔损我一句，但别太狠；多聊天文和猫。">${esc(MIAO.tune||"")}</textarea>
+    ${(MIAO.mem||[]).length ? `<div class="lb" style="margin-top:10px">小苗记得的事（自动整理）</div><div class="ds" style="line-height:1.7">${MIAO.mem.map(x=>"· "+esc(x)).join("<br>")}</div>` : ""}
     <div class="miao-tune-acts">
       <button class="btn ghost" id="miaoTuneReset">恢复默认人设</button>
       <button class="btn ghost" id="miaoTuneCancel">取消</button>

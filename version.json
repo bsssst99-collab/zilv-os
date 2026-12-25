@@ -1,7 +1,7 @@
 {
-  "version": "1.7.7",
-  "versionCode": 44,
-  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.7.7.apk",
-  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/dist/zilv-os-v1.7.7.apk",
-  "notes": "v1.7.7：小苗支持“第一次 / 最早 / 最后一篇 / 最近一次写日记”这类问法——本机直接定位最早或最近一篇有正文的日记再回答，不再把“第一次”当关键词搜，也不用你告诉它日期；search_diary 工具新增 which=earliest/latest/dates，可查最早、最近或全部有日记的日期（支持“第二早”这类追问）；日记库概览也会附带最早/最近一篇的日期。"
+  "version": "1.7.8",
+  "versionCode": 45,
+  "apkUrl": "https://cdn.jsdelivr.net/gh/bsssst99-collab/zilv-os@master/dist/zilv-os-v1.7.8.apk",
+  "apkUrlRaw": "https://raw.githubusercontent.com/bsssst99-collab/zilv-os/master/dist/zilv-os-v1.7.8.apk",
+  "notes": "v1.7.8：小苗变聪明——① 检索换成纯前端 BM25（中文二字切词），不再靠手写问法/停用词规则，任何新说法按相关度命中日记与打卡；② 新增通用工具 list_days（按日期范围看每天索引、可分页），search_diary 改为全文相关度检索，工具循环最多 6 轮，模型可自己连续翻记录；③ 默认模型升级为免费的 GLM-4.7-Flash（200K 上下文），设置里可切换模型（智谱 Key 不绑定模型，模型在请求里选）；④ 新增长期记忆：每隔几轮自动把对话里关于你的稳定事实提炼成短句，下次对话自动带上，可在聊天 ✎ 与设置里查看/清空。"
 }
